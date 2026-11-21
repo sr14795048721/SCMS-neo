@@ -37,7 +37,8 @@ public class ActivityService {
                 entity.getCapacity(),
                 entity.getStatus().name(),
                 entity.getCreatedBy(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                null
         );
     }
 }

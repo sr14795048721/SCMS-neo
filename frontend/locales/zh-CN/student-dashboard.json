@@ -20,9 +20,16 @@
     "clubJoinFailed": "入社申请提交失败，请稍后再试",
     "clubJoinRequested": "已向 {name} 提交入社申请",
     "clubJoinMemberBlocked": "你已加入社团，当前不能再申请其他社团。",
-    "clubJoinPendingBlocked": "你已有待审核的入社申请，请等待处理后再申请。"
+    "clubJoinPendingBlocked": "你已有待审核的入社申请，请等待处理后再申请。",
+    "portalSsoFailed": "进入{name}失败，请稍后重试"
   },
   "sections": {
+    "course": {
+      "title": "修远云课",
+      "tag": "在线学习",
+      "description": "进入修远云课查看课程、课时与作业安排。",
+      "action": "进入修远云课"
+    },
     "myClubs": {
       "title": "我的社团",
       "tag": "实时状态",

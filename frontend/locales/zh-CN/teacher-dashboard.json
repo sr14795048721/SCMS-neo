@@ -67,12 +67,21 @@
     "versionChangelog": {
       "title": "版本日志",
       "description": "查看系统版本更新记录"
+    },
+    "course": {
+      "title": "修远云课",
+      "description": "进入在线课程平台管理课程与学习进度"
+    },
+    "material": {
+      "title": "物资管理",
+      "description": "进入物资台账与扫码出入库"
     }
   },
   "messages": {
     "comingSoon": "{name} 功能将在后续迭代开放",
     "loadingClubs": "正在加载你当前可管理的社团...",
-    "loginRequired": "登录状态已失效，请重新登录"
+    "loginRequired": "登录状态已失效，请重新登录",
+    "portalSsoFailed": "进入{name}失败，请稍后重试"
   },
   "loading": "正在校验教师身份..."
 }

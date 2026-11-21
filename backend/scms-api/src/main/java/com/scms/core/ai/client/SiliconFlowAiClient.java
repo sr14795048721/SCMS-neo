@@ -24,6 +24,14 @@ public class SiliconFlowAiClient {
     }
 
     public SiliconFlowChatCompletionResponse createCompletion(SiliconFlowChatCompletionRequest request) {
+        return postCompletion(request);
+    }
+
+    public SiliconFlowChatCompletionResponse createVisionCompletion(SiliconFlowVisionCompletionRequest request) {
+        return postCompletion(request);
+    }
+
+    private SiliconFlowChatCompletionResponse postCompletion(Object request) {
         String apiKey = properties.getApiKey() == null ? "" : properties.getApiKey().trim();
         return restClient.post()
                 .uri("/v1/chat/completions")

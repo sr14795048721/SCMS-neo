@@ -37,6 +37,10 @@ public class ClubStudentMemberEntity {
     @Column(nullable = false, length = 32)
     private ClubMemberRole role = ClubMemberRole.MEMBER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "member_label", nullable = false, length = 16)
+    private ClubMemberLabel memberLabel = ClubMemberLabel.FORMAL;
+
     @Column(name = "duty_id")
     private Long dutyId;
 
@@ -74,6 +78,14 @@ public class ClubStudentMemberEntity {
 
     public void setRole(ClubMemberRole role) {
         this.role = role;
+    }
+
+    public ClubMemberLabel getMemberLabel() {
+        return memberLabel;
+    }
+
+    public void setMemberLabel(ClubMemberLabel memberLabel) {
+        this.memberLabel = memberLabel;
     }
 
     public Long getDutyId() {

@@ -29,7 +29,8 @@
     }
   },
   "messages": {
-    "comingSoon": "{name} 功能建设中"
+    "comingSoon": "{name} 功能建设中",
+    "portalSsoFailed": "进入{name}失败，请稍后重试"
   },
   "menu": {
     "sectionTitle": "管理功能",
@@ -80,6 +81,14 @@
     "competitionTracking": {
       "title": "赛事追踪",
       "description": "跟踪比赛来源与赛事消息"
+    },
+    "course": {
+      "title": "修远云课",
+      "description": "进入在线课程与学习平台"
+    },
+    "material": {
+      "title": "物资管理",
+      "description": "进入物资台账与扫码出入库"
     }
   }
 }

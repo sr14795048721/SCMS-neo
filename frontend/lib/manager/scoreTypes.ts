@@ -41,3 +41,9 @@ export type CreateScoreRecordPayload = {
   scoreDelta?: number | null;
   reason: string;
 };
+
+export type ManagerScoreRuleMutationPayload = {
+  name: string;
+  scoreDelta: number;
+  status?: string | null;
+};

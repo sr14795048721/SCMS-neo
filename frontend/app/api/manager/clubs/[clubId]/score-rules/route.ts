@@ -18,3 +18,24 @@ export async function GET(
   const { clubId } = await context.params;
   return proxyManagerScoreRequest(request, `/api/v1/managers/me/clubs/${clubId}/score-rules`, "GET", failure);
 }
+
+export async function POST(
+  request: Request,
+  context: {
+    params: Promise<{
+      clubId: string;
+    }>;
+  }
+) {
+  const { clubId } = await context.params;
+  return proxyManagerScoreRequest(
+    request,
+    `/api/v1/managers/me/clubs/${clubId}/score-rules`,
+    "POST",
+    {
+      ...failure,
+      failureCode: "MANAGER_SCORE_RULE_CREATE_REQUEST_FAILED",
+      failureMessage: "manager score rule create request failed"
+    }
+  );
+}

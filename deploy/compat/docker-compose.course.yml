@@ -1,0 +1,66 @@
+# =============================================================================
+# 修远云课 · 融合部署编排（单服务 web，复用 SCMS 的 PostgreSQL）
+# 复制到云课项目根目录后执行：
+#   cp deploy/compat/docker-compose.course.yml ./docker-compose.compat.yml
+#   docker compose -f docker-compose.compat.yml up -d --build
+# 注意：不要与项目自带的 docker-compose.yml 同时启动（后者会再起 db/redis/nginx）。
+# =============================================================================
+
+name: xiuyuan-course
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: xiuyuan-cloud-class:scms
+    container_name: xiuyuan-course
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_DEBUG: "false"
+      # 复用 SCMS 的 postgres 容器（同一实例，独立库 scms_course）
+      DB_ENGINE: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: scms_course
+      DB_USER: scms
+      DB_PASSWORD: scms
+      # 先不启用 Redis / Celery，降低内存与运维面
+      REDIS_URL: ""
+      USE_CELERY: "false"
+      # 子路径部署：Nginx 去掉 /scms/course 前缀，Django 还原前缀生成链接
+      FORCE_SCRIPT_NAME: /scms/course
+      STATIC_URL: /scms/course/static/
+      MEDIA_URL: /scms/course/media/
+      STATIC_ROOT: /app/staticfiles
+      MEDIA_ROOT: /app/media
+      TRUST_PROXY_HEADERS: "true"
+      TZ: Asia/Shanghai
+      # 低配服务器限制 worker 数量
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+      GUNICORN_PRELOAD: "true"
+    ports:
+      # 仅监听本机，由宿主机 Nginx 反代
+      - "127.0.0.1:18082:8000"
+    volumes:
+      # 绑定到宿主机目录，供 Nginx alias 直接读取静态/媒体文件
+      - ./staticfiles:/app/staticfiles
+      - ./media:/app/media
+      - ./logs:/app/logs
+    networks:
+      - scms
+    mem_limit: 320m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+networks:
+  scms:
+    external: true
+    name: scms-plus-prod_default

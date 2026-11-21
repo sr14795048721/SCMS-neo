@@ -28,8 +28,8 @@ export async function fetchManagerAttendanceSessionDetailRequest(clubId: number,
   });
 }
 
-export async function settleManagerAttendanceSessionRequest(clubId: number, sessionId: number) {
-  return authorizedFetch(`/api/manager/clubs/${clubId}/attendance-sessions/${sessionId}/settle`, {
+export async function endManagerAttendanceSessionRequest(clubId: number, sessionId: number) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/attendance-sessions/${sessionId}/end`, {
     method: "POST",
     cache: "no-store"
   });

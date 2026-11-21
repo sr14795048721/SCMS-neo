@@ -1,67 +1,57 @@
 {
   "meta": {
-    "title": "社团课签到 - SCMS Plus",
-    "description": "免登录手写签名签到，输入姓名与学号完成签到。"
+    "title": "签到活动 - SCMS Plus",
+    "description": "登录后点击属于自己的头像完成社团签到。"
   },
   "page": {
-    "title": "社团课签到",
-    "subtitle": "输入姓名与学号，并手写签名完成签到"
-  },
-  "session": {
-    "club": "所属社团",
-    "rule": "本次积分",
-    "scoreValue": "+{delta} 积分",
-    "startedAt": "开始时间",
-    "statusOPEN": "进行中",
-    "statusCOMPLETED": "已结束"
-  },
-  "form": {
-    "name": "姓名",
-    "namePlaceholder": "请输入你的姓名",
-    "studentNo": "学号",
-    "studentNoPlaceholder": "请输入你的学号",
-    "signature": "手写签名",
-    "signatureHint": "请使用鼠标或手指在框内签名",
-    "clear": "重写",
-    "submit": "确认签到",
-    "submitting": "签到中...",
-    "nameRequired": "请先填写姓名",
-    "studentNoRequired": "请先填写学号",
-    "signatureRequired": "请先完成手写签名"
+    "title": "社团签到",
+    "subtitle": "登录后点击属于自己的头像即可签到，不能代替他人签到。"
   },
   "state": {
-    "loading": "正在加载签到课次...",
-    "invalid": "签到入口无效或课次不存在",
-    "invalidHint": "请向社团干部确认签到链接是否正确。",
-    "ended": "本次签到已结束",
-    "endedHint": "本次签到课次已结束，无法继续签到。",
-    "signFailed": "签到失败，请重试",
-    "networkFailed": "签到服务暂时不可用，请稍后重试"
+    "loading": "正在加载签到活动...",
+    "loginRequired": "请先登录",
+    "loginRequiredHint": "签到活动需要登录后才能参与，登录后会回到本页面。",
+    "loginAction": "去登录",
+    "ended": "该签到活动已结束",
+    "endedHint": "活动结束后无法继续签到，积分已由系统统一结算。",
+    "invalid": "签到活动不存在或链接已失效",
+    "invalidHint": "请确认链接是否完整，或联系社团干部重新获取签到入口。",
+    "checkInFailed": "签到失败，请稍后重试",
+    "networkFailed": "网络异常，请稍后重试"
+  },
+  "session": {
+    "statusOPEN": "进行中",
+    "scoreValue": "签到可得 {delta} 分",
+    "progress": "{checked}/{total} 人已签到",
+    "endsAt": "截止时间 {time}",
+    "endsAtFallback": "未设置截止时间，将于今天 23:59 自动结束"
+  },
+  "notice": {
+    "notMember": "你不是该社团的正式成员，无法参与本次签到。",
+    "selfOnly": "请点击属于自己的头像完成签到，系统会校验本人身份。",
+    "emptyMembers": "当前活动还没有可签到的成员。",
+    "alreadyCheckedIn": "你已完成签到，无需重复操作。"
+  },
+  "member": {
+    "self": "我",
+    "checkedIn": "已签到"
   },
   "result": {
     "title": "签到成功",
-    "name": "姓名",
-    "role": "角色",
-    "class": "班级",
-    "time": "签到时间",
-    "hint": "签到积分将由社团干部统一结算"
-  },
-  "role": {
-    "PRESIDENT": "社长",
-    "VICE_PRESIDENT": "副社长",
-    "MINISTER": "部长",
-    "SECRETARY": "秘书",
-    "TREASURER": "财务",
-    "MEMBER": "成员"
+    "activity": "活动",
+    "club": "社团",
+    "scored": "本次积分",
+    "count": "签到进度",
+    "hint": "积分将在活动结束后由系统统一发放，可在社团积分榜中查看。"
   },
   "common": {
+    "authorFallback": "未填写姓名",
+    "classFallback": "未填写班级",
+    "timeFallback": "待定",
     "gradeLabels": {
       "HIGH_1": "高一",
       "HIGH_2": "高二",
       "HIGH_3": "高三"
-    },
-    "classFallback": "未填写班级",
-    "timeFallback": "时间待定",
-    "authorFallback": "未填写姓名"
+    }
   }
 }

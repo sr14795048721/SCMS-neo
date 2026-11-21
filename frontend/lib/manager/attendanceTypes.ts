@@ -12,10 +12,13 @@ export type ManagerAttendanceSessionSummary = {
   checkedOutCount: number;
   settledCount: number;
   startedAt: string | null;
+  endsAt: string | null;
   endedAt: string | null;
   settledAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  activityId?: number | null;
+  activityTitle?: string | null;
 };
 
 export type ManagerAttendanceSessionMember = {
@@ -24,9 +27,6 @@ export type ManagerAttendanceSessionMember = {
   grade: string;
   className: string;
   status: string;
-  signedName: string;
-  signedRole: string;
-  signaturePath: string;
   checkInAt: string | null;
   checkOutAt: string | null;
   settled: boolean;
@@ -40,8 +40,6 @@ export type ManagerAttendanceSessionDetail = {
 export type CreateAttendanceSessionPayload = {
   title: string;
   scoreRuleId: number;
+  endsAt: string | null;
+  activityId?: number | null;
 };
-
-export function buildManagerAttendanceSignatureUrl(clubId: number, sessionId: number, studentUserId: number) {
-  return `/api/manager/clubs/${clubId}/attendance-sessions/${sessionId}/records/${studentUserId}/signature`;
-}

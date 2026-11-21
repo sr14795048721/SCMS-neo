@@ -5,6 +5,7 @@ import com.scms.core.activity.domain.ActivityStatus;
 import com.scms.core.activity.dto.AdminActivityMutationRequest;
 import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.activity.service.StudentActivityService;
+import com.scms.core.attendance.repository.AttendanceSessionRepository;
 import com.scms.core.club.domain.ClubDutyPermission;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
@@ -37,6 +38,7 @@ class StudentActivityServiceTest {
     private CurrentUserProvider currentUserProvider;
     private ClubDutyAccessService clubDutyAccessService;
     private RegistrationRepository registrationRepository;
+    private AttendanceSessionRepository attendanceSessionRepository;
     private StudentActivityService studentActivityService;
 
     @BeforeEach
@@ -46,12 +48,14 @@ class StudentActivityServiceTest {
         currentUserProvider = mock(CurrentUserProvider.class);
         clubDutyAccessService = mock(ClubDutyAccessService.class);
         registrationRepository = mock(RegistrationRepository.class);
+        attendanceSessionRepository = mock(AttendanceSessionRepository.class);
         studentActivityService = new StudentActivityService(
                 activityRepository,
                 clubStudentMemberRepository,
                 currentUserProvider,
                 clubDutyAccessService,
-                registrationRepository
+                registrationRepository,
+                attendanceSessionRepository
         );
 
         when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(12L, "student", UserRole.STUDENT));

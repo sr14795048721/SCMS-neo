@@ -7,21 +7,21 @@ import { PaginationBar } from "../common/PaginationBar";
 import { PortalShell } from "../portal/PortalShell";
 import {
   createManagerAttendanceSessionRequest,
+  endManagerAttendanceSessionRequest,
   fetchManagerAttendanceSessionDetailRequest,
-  fetchManagerAttendanceSessionsRequest,
-  settleManagerAttendanceSessionRequest
+  fetchManagerAttendanceSessionsRequest
 } from "../../lib/manager/attendanceClient";
 import {
-  buildManagerAttendanceSignatureUrl,
   ManagerAttendanceSessionDetail,
   ManagerAttendanceSessionMember,
   ManagerAttendanceSessionSummary
 } from "../../lib/manager/attendanceTypes";
 import { fetchManagerClubDetailRequest } from "../../lib/manager/clubClient";
+import { fetchManagerActivitiesRequest } from "../../lib/manager/activityClient";
+import { ManagerActivityItem } from "../../lib/manager/activityTypes";
 import { fetchManagerScoreRulesRequest } from "../../lib/manager/scoreClient";
 import { ManagerClubDetail } from "../../lib/manager/clubTypes";
 import { ManagerScoreRule } from "../../lib/manager/scoreTypes";
-import { authorizedFetch } from "../../lib/auth/client";
 import { useT } from "../../lib/i18n/useT";
 import { useConfirm } from "../../lib/notify/useConfirm";
 import { useNotify } from "../../lib/notify/useNotify";
@@ -43,6 +43,12 @@ type RulesResponse = {
   message?: string;
 };
 
+type ActivitiesResponse = {
+  success?: boolean;
+  data?: ManagerActivityItem[];
+  message?: string;
+};
+
 type SessionsResponse = {
   success?: boolean;
   data?: ManagerAttendanceSessionSummary[];
@@ -58,17 +64,15 @@ type SessionDetailResponse = {
 type SessionFormState = {
   title: string;
   scoreRuleId: string;
-};
-
-type SignaturePreviewState = {
-  url: string;
-  name: string;
-  role: string;
+  endsAt: string;
+  activityId: string;
 };
 
 const EMPTY_FORM: SessionFormState = {
   title: "",
-  scoreRuleId: ""
+  scoreRuleId: "",
+  endsAt: "",
+  activityId: ""
 };
 
 const MEMBER_PAGE_SIZE = 15;
@@ -120,13 +124,6 @@ function resolveClassName(member: ManagerAttendanceSessionMember, fallback: stri
   return parts.length ? parts.join("") : fallback;
 }
 
-function resolveRoleLabel(role: string, t: ReturnType<typeof useT>) {
-  if (!role) {
-    return "";
-  }
-  return t(`detail.roleLabels.${role}`);
-}
-
 export function TeacherAttendancePage({ clubId }: { clubId: number }) {
   const t = useT("teacherAttendance");
   const tPagination = useT("pagination");
@@ -136,17 +133,16 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
   const portal = useManagerPortalState(t("common.defaultName"));
   const [clubDetail, setClubDetail] = useState<ManagerClubDetail | null>(null);
   const [rules, setRules] = useState<ManagerScoreRule[]>([]);
+  const [activities, setActivities] = useState<ManagerActivityItem[]>([]);
   const [sessions, setSessions] = useState<ManagerAttendanceSessionSummary[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const [selectedSession, setSelectedSession] = useState<ManagerAttendanceSessionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [settling, setSettling] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [sessionPage, setSessionPage] = useState(1);
   const [memberPage, setMemberPage] = useState(1);
   const [shareOrigin, setShareOrigin] = useState("");
-  const [signaturePreview, setSignaturePreview] = useState<SignaturePreviewState | null>(null);
-  const [signatureLoadingId, setSignatureLoadingId] = useState<number | null>(null);
   const [form, setForm] = useState<SessionFormState>(EMPTY_FORM);
 
   useEffect(() => {
@@ -267,6 +263,27 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                     ))}
                   </select>
                 </label>
+                <label className={styles.field}>
+                  <span>{t("createForm.fields.endsAt")}</span>
+                  <input
+                    type="datetime-local"
+                    value={form.endsAt}
+                    onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))}
+                  />
+                  <small className={styles.fieldHint}>{t("createForm.fields.endsAtHint")}</small>
+                </label>
+                <label className={styles.field}>
+                  <span>{t("createForm.fields.activity")}</span>
+                  <select value={form.activityId} onChange={(event) => setForm((prev) => ({ ...prev, activityId: event.target.value }))}>
+                    <option value="">{t("createForm.fields.activityPlaceholder")}</option>
+                    {activities.map((activity) => (
+                      <option key={activity.id} value={String(activity.id)}>
+                        {activity.title}
+                      </option>
+                    ))}
+                  </select>
+                  <small className={styles.fieldHint}>{t("createForm.fields.activityHint")}</small>
+                </label>
                 <div className={styles.actions}>
                   <button type="button" className={styles.primaryButton} disabled={submitting} onClick={() => void handleCreateSession()}>
                     <i className="fas fa-plus" />
@@ -298,6 +315,9 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                             <p className={styles.sessionCardMeta}>
                               {session.scoreRuleName}
                               {session.scoreDelta > 0 ? ` (+${session.scoreDelta})` : ` (${session.scoreDelta})`}
+                              {session.status === "OPEN" && session.endsAt
+                                ? ` · ${t("sessionList.endsAt", { time: formatDateTime(session.endsAt, t("common.timeFallback")) })}`
+                                : ""}
                             </p>
                           </div>
                           <span className={session.status === "OPEN" ? styles.statusOpen : styles.statusCompleted}>
@@ -341,10 +361,10 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                 <h3 className={styles.panelTitle}>{t("detail.title")}</h3>
                 <p className={styles.panelHint}>{t("detail.description")}</p>
               </div>
-              {selectedSession?.session ? (
-                <button type="button" className={styles.primaryButton} disabled={settling} onClick={() => void handleSettle()}>
-                  <i className="fas fa-medal" />
-                  {settling ? t("actions.settling") : selectedSession.session.status === "COMPLETED" ? t("actions.resettle") : t("actions.settle")}
+              {selectedSession?.session && selectedSession.session.status === "OPEN" ? (
+                <button type="button" className={styles.primaryButton} disabled={ending} onClick={() => void handleEndSession()}>
+                  <i className="fas fa-flag-checkered" />
+                  {ending ? t("actions.ending") : t("actions.end")}
                 </button>
               ) : null}
             </div>
@@ -359,6 +379,10 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                   <div className={styles.metaItem}>
                     <span>{t("detail.session.startedAt")}</span>
                     <strong>{formatDateTime(selectedSession.session.startedAt, t("common.timeFallback"))}</strong>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <span>{t("detail.session.endsAt")}</span>
+                    <strong>{formatDateTime(selectedSession.session.endsAt, t("common.timeFallback"))}</strong>
                   </div>
                   <div className={styles.metaItem}>
                     <span>{t("detail.session.endedAt")}</span>
@@ -396,7 +420,6 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                           <tr>
                             <th>{t("detail.table.student")}</th>
                             <th>{t("detail.table.className")}</th>
-                            <th>{t("detail.table.signature")}</th>
                             <th>{t("detail.table.checkInAt")}</th>
                             <th>{t("detail.table.status")}</th>
                           </tr>
@@ -406,20 +429,6 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
                             <tr key={member.studentUserId}>
                               <td>{member.displayName || t("common.nameFallback")}</td>
                               <td>{resolveClassName(member, t("common.classFallback"), t)}</td>
-                              <td>
-                                {member.signaturePath ? (
-                                  <button
-                                    type="button"
-                                    className={styles.signatureCellButton}
-                                    disabled={signatureLoadingId === member.studentUserId}
-                                    onClick={() => void handleViewSignature(member)}
-                                  >
-                                    {signatureLoadingId === member.studentUserId ? t("actions.loading") : t("actions.viewSignature")}
-                                  </button>
-                                ) : (
-                                  <span>-</span>
-                                )}
-                              </td>
                               <td>{formatDateTime(member.checkInAt, t("common.timeFallback"))}</td>
                               <td>
                                 <div className={styles.statusStack}>
@@ -457,48 +466,33 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
           </article>
         </section>
       </section>
-
-      {signaturePreview ? (
-        <div className={styles.signatureOverlay} onClick={closeSignaturePreview}>
-          <div className={styles.signatureDialog} onClick={(event) => event.stopPropagation()}>
-            <div className={styles.signatureDialogHead}>
-              <div className={styles.signatureDialogInfo}>
-                <strong>{signaturePreview.name}</strong>
-                <span>{resolveRoleLabel(signaturePreview.role, t)}</span>
-              </div>
-              <button type="button" className={styles.secondaryButton} onClick={closeSignaturePreview} aria-label="close">
-                <i className="fas fa-xmark" />
-              </button>
-            </div>
-            <img className={styles.signatureImage} src={signaturePreview.url} alt={signaturePreview.name} />
-          </div>
-        </div>
-      ) : null}
     </PortalShell>
   );
 
   async function loadData(preferredSessionId?: number | null) {
     setLoading(true);
     try {
-      const [clubResponse, rulesResponse, sessionsResponse] = await Promise.all([
+      const [clubResponse, rulesResponse, sessionsResponse, activitiesResponse] = await Promise.all([
         fetchManagerClubDetailRequest(clubId),
         fetchManagerScoreRulesRequest(clubId),
-        fetchManagerAttendanceSessionsRequest(clubId)
+        fetchManagerAttendanceSessionsRequest(clubId),
+        fetchManagerActivitiesRequest()
       ]);
 
-      if (!clubResponse || !rulesResponse || !sessionsResponse) {
+      if (!clubResponse || !rulesResponse || !sessionsResponse || !activitiesResponse) {
         notify.warning(t("messages.loginRequired"));
         router.replace("/login");
         return;
       }
 
-      if (!(await portal.handleAuthStatus(clubResponse.status)) || !(await portal.handleAuthStatus(rulesResponse.status)) || !(await portal.handleAuthStatus(sessionsResponse.status))) {
+      if (!(await portal.handleAuthStatus(clubResponse.status)) || !(await portal.handleAuthStatus(rulesResponse.status)) || !(await portal.handleAuthStatus(sessionsResponse.status)) || !(await portal.handleAuthStatus(activitiesResponse.status))) {
         return;
       }
 
       const clubResult = (await clubResponse.json().catch(() => null)) as ClubDetailResponse | null;
       const ruleResult = (await rulesResponse.json().catch(() => null)) as RulesResponse | null;
       const sessionResult = (await sessionsResponse.json().catch(() => null)) as SessionsResponse | null;
+      const activityResult = (await activitiesResponse.json().catch(() => null)) as ActivitiesResponse | null;
 
       if (!clubResponse.ok || clubResult?.success !== true || !clubResult.data) {
         notify.error(clubResult?.message || t("messages.loadFailed"));
@@ -517,6 +511,11 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
       setClubDetail(clubResult.data);
       setRules(Array.isArray(ruleResult.data) ? ruleResult.data : []);
       setSessions(nextSessions);
+      setActivities(
+        activitiesResponse.ok && activityResult?.success === true && Array.isArray(activityResult.data)
+          ? activityResult.data.filter((item) => item.clubId === clubId && item.status === "PUBLISHED")
+          : []
+      );
 
       const nextSelectedSessionId = preferredSessionId && nextSessions.some((item) => item.sessionId === preferredSessionId)
         ? preferredSessionId
@@ -574,9 +573,28 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
       return;
     }
 
+    let endsAt: string | null = null;
+    if (form.endsAt) {
+      const parsed = new Date(form.endsAt);
+      if (Number.isNaN(parsed.getTime())) {
+        notify.warning(t("createForm.validation.endsAtInvalid"));
+        return;
+      }
+      if (parsed.getTime() <= Date.now()) {
+        notify.warning(t("createForm.validation.endsAtPast"));
+        return;
+      }
+      endsAt = parsed.toISOString();
+    }
+
     setSubmitting(true);
     try {
-      const response = await createManagerAttendanceSessionRequest(clubId, { title, scoreRuleId });
+      const response = await createManagerAttendanceSessionRequest(clubId, {
+        title,
+        scoreRuleId,
+        endsAt,
+        activityId: form.activityId ? Number(form.activityId) : null
+      });
       if (!response) {
         notify.warning(t("messages.loginRequired"));
         router.replace("/login");
@@ -614,61 +632,15 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
     }
   }
 
-  async function handleViewSignature(member: ManagerAttendanceSessionMember) {
-    if (!selectedSession?.session.sessionId || signatureLoadingId !== null) {
-      return;
-    }
-
-    setSignatureLoadingId(member.studentUserId);
-    try {
-      const response = await authorizedFetch(
-        buildManagerAttendanceSignatureUrl(clubId, selectedSession.session.sessionId, member.studentUserId),
-        { cache: "no-store" }
-      );
-      if (!response) {
-        notify.warning(t("messages.loginRequired"));
-        router.replace("/login");
-        return;
-      }
-      if (!(await portal.handleAuthStatus(response.status))) {
-        return;
-      }
-      const contentType = response.headers.get("content-type") || "";
-      if (!response.ok || contentType.includes("application/json")) {
-        notify.error(t("messages.signatureLoadFailed"));
-        return;
-      }
-      const blob = await response.blob();
-      setSignaturePreview({
-        url: URL.createObjectURL(blob),
-        name: member.signedName || member.displayName || t("common.nameFallback"),
-        role: member.signedRole
-      });
-    } catch {
-      notify.error(t("messages.signatureLoadFailed"));
-    } finally {
-      setSignatureLoadingId(null);
-    }
-  }
-
-  function closeSignaturePreview() {
-    setSignaturePreview((prev) => {
-      if (prev) {
-        URL.revokeObjectURL(prev.url);
-      }
-      return null;
-    });
-  }
-
-  async function handleSettle() {
-    if (!selectedSession?.session.sessionId || settling) {
+  async function handleEndSession() {
+    if (!selectedSession?.session.sessionId || ending) {
       return;
     }
 
     const accepted = await confirm.confirm({
-      title: t("messages.confirmSettleTitle"),
-      message: t("messages.confirmSettleMessage"),
-      confirmText: selectedSession.session.status === "COMPLETED" ? t("actions.resettle") : t("actions.settle"),
+      title: t("messages.confirmEndTitle"),
+      message: t("messages.confirmEndMessage"),
+      confirmText: t("actions.end"),
       cancelText: t("common.cancel"),
       tone: "danger"
     });
@@ -676,9 +648,9 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
       return;
     }
 
-    setSettling(true);
+    setEnding(true);
     try {
-      const response = await settleManagerAttendanceSessionRequest(clubId, selectedSession.session.sessionId);
+      const response = await endManagerAttendanceSessionRequest(clubId, selectedSession.session.sessionId);
       if (!response) {
         notify.warning(t("messages.loginRequired"));
         router.replace("/login");
@@ -697,7 +669,7 @@ export function TeacherAttendancePage({ clubId }: { clubId: number }) {
       notify.success(t("messages.settled"));
       await refreshSessionSummaries(result.data.session.sessionId);
     } finally {
-      setSettling(false);
+      setEnding(false);
     }
   }
 

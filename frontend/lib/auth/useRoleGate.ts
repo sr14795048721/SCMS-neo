@@ -34,17 +34,12 @@ export function useRoleGate(requiredRole: RoleRequirement): RoleGateState {
     }
     checkedRef.current = true;
 
-    let active = true;
-
     const verifyRole = async () => {
       const tokens = getPersistedAuthTokens();
       const fallbackRole = extractRoleFromAccessToken(tokens?.accessToken);
 
       try {
         const accessToken = await getValidAccessToken();
-        if (!active) {
-          return;
-        }
 
         const role = extractRoleFromAccessToken(accessToken);
         if (!accessToken || !role) {
@@ -75,10 +70,6 @@ export function useRoleGate(requiredRole: RoleRequirement): RoleGateState {
           redirecting: false
         });
       } catch (error) {
-        if (!active) {
-          return;
-        }
-
         if (
           error instanceof AuthRequestError &&
           error.isRetryable &&
@@ -104,10 +95,6 @@ export function useRoleGate(requiredRole: RoleRequirement): RoleGateState {
     };
 
     void verifyRole();
-
-    return () => {
-      active = false;
-    };
   }, [notify, requiredRole, router, t]);
 
   return state;

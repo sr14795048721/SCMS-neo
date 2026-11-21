@@ -10,12 +10,16 @@ import com.scms.core.attendance.dto.ManagerAttendanceSessionMemberResponse;
 import com.scms.core.attendance.dto.ManagerAttendanceSessionSummaryResponse;
 import com.scms.core.attendance.repository.AttendanceRecordRepository;
 import com.scms.core.attendance.repository.AttendanceSessionRepository;
+import com.scms.core.activity.domain.ActivityEntity;
+import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.audit.service.AuditService;
+import com.scms.core.club.domain.ClubDutyPermission;
 import com.scms.core.club.domain.ClubEntity;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
 import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.score.domain.ScoreRecordEntity;
@@ -34,8 +38,10 @@ import com.scms.core.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,8 +55,12 @@ import java.util.stream.Collectors;
 @Service
 public class ManagerAttendanceSessionService {
 
+    private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final LocalTime DEFAULT_END_TIME = LocalTime.of(23, 59, 59);
+
     private final AttendanceSessionRepository attendanceSessionRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
+    private final ActivityRepository activityRepository;
     private final ClubRepository clubRepository;
     private final ClubManagerBindingRepository clubManagerBindingRepository;
     private final ClubStudentMemberRepository clubStudentMemberRepository;
@@ -59,11 +69,12 @@ public class ManagerAttendanceSessionService {
     private final StudentInfoRepository studentInfoRepository;
     private final UserRepository userRepository;
     private final CurrentUserProvider currentUserProvider;
+    private final ClubDutyAccessService clubDutyAccessService;
     private final AuditService auditService;
-    private final AttendanceSignatureStorageService signatureStorageService;
 
     public ManagerAttendanceSessionService(AttendanceSessionRepository attendanceSessionRepository,
                                            AttendanceRecordRepository attendanceRecordRepository,
+                                           ActivityRepository activityRepository,
                                            ClubRepository clubRepository,
                                            ClubManagerBindingRepository clubManagerBindingRepository,
                                            ClubStudentMemberRepository clubStudentMemberRepository,
@@ -72,10 +83,11 @@ public class ManagerAttendanceSessionService {
                                            StudentInfoRepository studentInfoRepository,
                                            UserRepository userRepository,
                                            CurrentUserProvider currentUserProvider,
-                                           AuditService auditService,
-                                           AttendanceSignatureStorageService signatureStorageService) {
+                                           ClubDutyAccessService clubDutyAccessService,
+                                           AuditService auditService) {
         this.attendanceSessionRepository = attendanceSessionRepository;
         this.attendanceRecordRepository = attendanceRecordRepository;
+        this.activityRepository = activityRepository;
         this.clubRepository = clubRepository;
         this.clubManagerBindingRepository = clubManagerBindingRepository;
         this.clubStudentMemberRepository = clubStudentMemberRepository;
@@ -84,37 +96,52 @@ public class ManagerAttendanceSessionService {
         this.studentInfoRepository = studentInfoRepository;
         this.userRepository = userRepository;
         this.currentUserProvider = currentUserProvider;
+        this.clubDutyAccessService = clubDutyAccessService;
         this.auditService = auditService;
-        this.signatureStorageService = signatureStorageService;
     }
 
     @Transactional(readOnly = true)
     public List<ManagerAttendanceSessionSummaryResponse> listSessions(Long clubId) {
-        requireManagerAccessToClub(clubId);
+        requireSessionManagementAccess(clubId);
         List<AttendanceSessionEntity> sessions = attendanceSessionRepository.findAllByClubIdOrderByCreatedAtDescIdDesc(clubId);
         return buildSummaries(sessions);
     }
 
     @Transactional(readOnly = true)
     public ManagerAttendanceSessionDetailResponse getSession(Long clubId, Long sessionId) {
-        requireManagerAccessToClub(clubId);
+        requireSessionManagementAccess(clubId);
         AttendanceSessionEntity session = getRequiredSession(clubId, sessionId);
         return buildDetail(session);
     }
 
     @Transactional
     public ManagerAttendanceSessionDetailResponse createSession(Long clubId, ManagerAttendanceSessionCreateRequest request) {
-        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        AuthenticatedUser operator = requireSessionManagementAccess(clubId);
         ClubEntity club = getRequiredClub(clubId);
         ScoreRuleEntity scoreRule = getValidScoreRuleForClub(clubId, request.scoreRuleId());
+
+        Instant now = Instant.now();
+        Instant endsAt = request.endsAt() == null ? defaultEndsAt() : request.endsAt();
+        if (!endsAt.isAfter(now)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "attendance session end time must be in the future");
+        }
 
         AttendanceSessionEntity session = new AttendanceSessionEntity();
         session.setClubId(club.getId());
         session.setTitle(request.title().trim());
         session.setScoreRuleId(scoreRule.getId());
-        session.setCreatedBy(manager.userId());
+        if (request.activityId() != null) {
+            ActivityEntity activity = activityRepository.findById(request.activityId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "activity not found"));
+            if (!Objects.equals(activity.getClubId(), clubId)) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "activity does not belong to the club");
+            }
+            session.setActivityId(activity.getId());
+        }
+        session.setCreatedBy(operator.userId());
         session.setStatus(AttendanceSessionStatus.OPEN);
-        session.setStartedAt(Instant.now());
+        session.setStartedAt(now);
+        session.setEndsAt(endsAt);
         session.setShareToken(generateShareToken());
         AttendanceSessionEntity savedSession = attendanceSessionRepository.save(session);
 
@@ -132,28 +159,59 @@ public class ManagerAttendanceSessionService {
         attendanceRecordRepository.saveAll(records);
 
         auditService.create(
-                "MANAGER_ATTENDANCE_SESSION_CREATED",
-                manager.userId(),
+                "ATTENDANCE_SESSION_CREATED",
+                operator.userId(),
                 "ATTENDANCE_SESSION",
                 String.valueOf(savedSession.getId()),
-                "Club manager created an attendance session for " + club.getName()
+                "Attendance activity created for " + club.getName()
         );
         return buildDetail(savedSession);
     }
 
     @Transactional
-    public ManagerAttendanceSessionDetailResponse settle(Long clubId, Long sessionId) {
-        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+    public ManagerAttendanceSessionDetailResponse endSession(Long clubId, Long sessionId) {
+        AuthenticatedUser operator = requireSessionManagementAccess(clubId);
         AttendanceSessionEntity session = getRequiredSession(clubId, sessionId);
-        ScoreRuleEntity scoreRule = getValidScoreRuleForClub(clubId, session.getScoreRuleId());
+        closeAndSettle(session, operator.userId(), Instant.now());
+        auditService.create(
+                "ATTENDANCE_SESSION_ENDED",
+                operator.userId(),
+                "ATTENDANCE_SESSION",
+                String.valueOf(sessionId),
+                "Attendance activity ended and settled"
+        );
+        return buildDetail(session);
+    }
+
+    /**
+     * 由定时任务调用的自动结束与结算，操作者记为活动发起人。
+     */
+    @Transactional
+    public int autoSettleExpiredSessions() {
+        Instant now = Instant.now();
+        List<AttendanceSessionEntity> expired = attendanceSessionRepository
+                .findAllByStatusAndEndsAtLessThanEqual(AttendanceSessionStatus.OPEN, now);
+        int settledCount = 0;
+        for (AttendanceSessionEntity session : expired) {
+            if (session.getEndsAt() == null || !session.getEndsAt().isAfter(now)) {
+                closeAndSettle(session, session.getCreatedBy(), now);
+                settledCount++;
+            }
+        }
+        return settledCount;
+    }
+
+    private void closeAndSettle(AttendanceSessionEntity session, Long operatorUserId, Instant now) {
+        Long clubId = session.getClubId();
+        Long sessionId = session.getId();
+        ScoreRuleEntity scoreRule = getSettlementScoreRule(clubId, session.getScoreRuleId());
 
         List<AttendanceRecordEntity> records = attendanceRecordRepository.findAllBySessionIdOrderByCreatedAtAscIdAsc(sessionId);
         scoreRecordRepository.deleteAllByAttendanceSessionId(sessionId);
 
-        Instant now = Instant.now();
         for (AttendanceRecordEntity record : records) {
-            // Signed check-in (or historical check-out) counts; unmarked students get nothing.
-            boolean shouldSettle = record.getCheckInAt() != null
+            boolean shouldSettle = scoreRule != null
+                    && record.getCheckInAt() != null
                     && (record.getStatus() == AttendanceRecordStatus.CHECKED_IN
                     || record.getStatus() == AttendanceRecordStatus.CHECKED_OUT);
             record.setSettled(shouldSettle);
@@ -164,8 +222,8 @@ public class ManagerAttendanceSessionService {
                 scoreRecord.setRuleId(scoreRule.getId());
                 scoreRecord.setAttendanceSessionId(sessionId);
                 scoreRecord.setScoreDelta(scoreRule.getScoreDelta());
-                scoreRecord.setReason("社团课签到：" + session.getTitle());
-                scoreRecord.setOperatorUserId(manager.userId());
+                scoreRecord.setReason("社团签到：" + session.getTitle());
+                scoreRecord.setOperatorUserId(operatorUserId);
                 scoreRecordRepository.save(scoreRecord);
             }
         }
@@ -174,29 +232,15 @@ public class ManagerAttendanceSessionService {
         session.setStatus(AttendanceSessionStatus.COMPLETED);
         session.setEndedAt(now);
         session.setSettledAt(now);
-        AttendanceSessionEntity savedSession = attendanceSessionRepository.save(session);
-
-        auditService.create(
-                "MANAGER_ATTENDANCE_SESSION_SETTLED",
-                manager.userId(),
-                "ATTENDANCE_SESSION",
-                String.valueOf(sessionId),
-                "Club manager settled attendance session scores"
-        );
-        return buildDetail(savedSession);
+        attendanceSessionRepository.save(session);
     }
 
-    @Transactional(readOnly = true)
-    public Path resolveSignature(Long clubId, Long sessionId, Long studentUserId) {
-        requireManagerAccessToClub(clubId);
-        AttendanceSessionEntity session = getRequiredSession(clubId, sessionId);
-        AttendanceRecordEntity record = attendanceRecordRepository
-                .findBySessionIdAndStudentUserId(session.getId(), studentUserId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "attendance record not found"));
-        if (record.getSignaturePath() == null || record.getSignaturePath().isBlank()) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "attendance signature not found");
-        }
-        return signatureStorageService.resolveContent(record.getSignaturePath());
+    private Instant defaultEndsAt() {
+        return ZonedDateTime.now(CAMPUS_ZONE)
+                .toLocalDate()
+                .atTime(DEFAULT_END_TIME)
+                .atZone(CAMPUS_ZONE)
+                .toInstant();
     }
 
     private String generateShareToken() {
@@ -225,9 +269,6 @@ public class ManagerAttendanceSessionService {
                             info == null ? "" : defaultString(info.getGrade()),
                             info == null ? "" : defaultString(info.getClassName()),
                             record.getStatus().name(),
-                            record.getSignedName(),
-                            record.getSignedRole(),
-                            record.getSignaturePath(),
                             record.getCheckInAt(),
                             record.getCheckOutAt(),
                             record.isSettled()
@@ -250,6 +291,7 @@ public class ManagerAttendanceSessionService {
                         sessions.stream().map(AttendanceSessionEntity::getScoreRuleId).filter(Objects::nonNull).distinct().toList()
                 ).stream()
                 .collect(Collectors.toMap(ScoreRuleEntity::getId, item -> item));
+        Map<Long, ActivityEntity> activityMap = loadActivityMap(sessions);
 
         return sessions.stream()
                 .map(session -> {
@@ -258,6 +300,7 @@ public class ManagerAttendanceSessionService {
                     long checkedOutCount = sessionRecords.stream().filter(item -> item.getStatus() == AttendanceRecordStatus.CHECKED_OUT).count();
                     long settledCount = sessionRecords.stream().filter(AttendanceRecordEntity::isSettled).count();
                     ScoreRuleEntity rule = ruleMap.get(session.getScoreRuleId());
+                    ActivityEntity activity = session.getActivityId() == null ? null : activityMap.get(session.getActivityId());
                     return new ManagerAttendanceSessionSummaryResponse(
                             session.getId(),
                             session.getClubId(),
@@ -272,13 +315,29 @@ public class ManagerAttendanceSessionService {
                             (int) checkedOutCount,
                             (int) settledCount,
                             session.getStartedAt(),
+                            session.getEndsAt(),
                             session.getEndedAt(),
                             session.getSettledAt(),
                             session.getCreatedAt(),
-                            session.getUpdatedAt()
+                            session.getUpdatedAt(),
+                            session.getActivityId(),
+                            activity == null ? null : defaultString(activity.getTitle())
                     );
                 })
                 .toList();
+    }
+
+    private Map<Long, ActivityEntity> loadActivityMap(List<AttendanceSessionEntity> sessions) {
+        List<Long> activityIds = sessions.stream()
+                .map(AttendanceSessionEntity::getActivityId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (activityIds.isEmpty()) {
+            return Map.of();
+        }
+        return activityRepository.findAllById(activityIds).stream()
+                .collect(Collectors.toMap(ActivityEntity::getId, item -> item));
     }
 
     private AttendanceSessionEntity getRequiredSession(Long clubId, Long sessionId) {
@@ -301,20 +360,44 @@ public class ManagerAttendanceSessionService {
         return rule;
     }
 
+    /**
+     * 结算时不再校验规则启用状态：活动结束后即使规则被停用或被删除，也需要正常结束并落库。
+     */
+    private ScoreRuleEntity getSettlementScoreRule(Long clubId, Long scoreRuleId) {
+        if (scoreRuleId == null) {
+            return null;
+        }
+        ScoreRuleEntity rule = scoreRuleRepository.findById(scoreRuleId).orElse(null);
+        if (rule == null) {
+            return null;
+        }
+        if (rule.getScopeType() == ScoreRuleScope.CLUB && !Objects.equals(rule.getClubId(), clubId)) {
+            return null;
+        }
+        return rule;
+    }
+
     private ClubEntity getRequiredClub(Long clubId) {
         return clubRepository.findById(clubId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club not found"));
     }
 
-    private AuthenticatedUser requireManagerAccessToClub(Long clubId) {
+    private AuthenticatedUser requireSessionManagementAccess(Long clubId) {
         AuthenticatedUser currentUser = currentUserProvider.getRequiredUser();
-        if (currentUser.role() != UserRole.CLUB_MANAGER) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "club manager role required");
+        if (currentUser.role().isSystemAdmin()) {
+            return currentUser;
         }
-        if (!clubManagerBindingRepository.existsByClubIdAndManagerUserId(clubId, currentUser.userId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "manager cannot access this club");
+        if (currentUser.role() == UserRole.CLUB_MANAGER) {
+            if (!clubManagerBindingRepository.existsByClubIdAndManagerUserId(clubId, currentUser.userId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "manager cannot access this club");
+            }
+            return currentUser;
         }
-        return currentUser;
+        if (currentUser.role() == UserRole.STUDENT) {
+            clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.ATTENDANCE_MANAGEMENT);
+            return currentUser;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "attendance session permission denied");
     }
 
     private Map<Long, UserEntity> loadStudentUserMap(Set<Long> userIds) {

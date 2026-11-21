@@ -5,12 +5,14 @@ import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.audit.service.AuditService;
 import com.scms.core.club.domain.ClubEntity;
 import com.scms.core.club.domain.ClubDutyEntity;
+import com.scms.core.club.domain.ClubDutyPermission;
 import com.scms.core.club.domain.ClubJoinRequestEntity;
 import com.scms.core.club.domain.ClubJoinRequestStatus;
 import com.scms.core.club.domain.ClubManagerBindingEntity;
 import com.scms.core.club.domain.ClubMemberRole;
 import com.scms.core.club.domain.ClubStatus;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
+import com.scms.core.club.dto.ClubMemberLabelUpdateRequest;
 import com.scms.core.club.dto.ManagerClubDetailResponse;
 import com.scms.core.club.dto.ManagerClubJoinRequestResponse;
 import com.scms.core.club.dto.ManagerClubMemberResponse;
@@ -22,6 +24,7 @@ import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRelationCountProjection;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.manager.domain.ManagerInfoEntity;
@@ -64,6 +67,7 @@ public class ManagerClubService {
     private final AuditService auditService;
     private final NotificationService notificationService;
     private final ClubDutySupport clubDutySupport;
+    private final ClubDutyAccessService clubDutyAccessService;
 
     public ManagerClubService(ClubRepository clubRepository,
                               ClubManagerBindingRepository clubManagerBindingRepository,
@@ -76,7 +80,8 @@ public class ManagerClubService {
                               CurrentUserProvider currentUserProvider,
                               AuditService auditService,
                               NotificationService notificationService,
-                              ClubDutySupport clubDutySupport) {
+                              ClubDutySupport clubDutySupport,
+                              ClubDutyAccessService clubDutyAccessService) {
         this.clubRepository = clubRepository;
         this.clubManagerBindingRepository = clubManagerBindingRepository;
         this.clubStudentMemberRepository = clubStudentMemberRepository;
@@ -89,6 +94,7 @@ public class ManagerClubService {
         this.auditService = auditService;
         this.notificationService = notificationService;
         this.clubDutySupport = clubDutySupport;
+        this.clubDutyAccessService = clubDutyAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -179,7 +185,16 @@ public class ManagerClubService {
     @Transactional(readOnly = true)
     public List<ManagerClubJoinRequestResponse> listJoinRequests(Long clubId) {
         requireManagerAccessToClub(clubId);
+        return loadJoinRequests(clubId);
+    }
 
+    @Transactional(readOnly = true)
+    public List<ManagerClubJoinRequestResponse> listJoinRequestsAsCadre(Long clubId) {
+        requireCadreJoinApproval(clubId);
+        return loadJoinRequests(clubId);
+    }
+
+    private List<ManagerClubJoinRequestResponse> loadJoinRequests(Long clubId) {
         List<ClubJoinRequestEntity> requests = clubJoinRequestRepository.findAllByClubIdOrderByCreatedAtDescIdDesc(clubId);
         List<Long> studentIds = requests.stream().map(ClubJoinRequestEntity::getStudentUserId).distinct().toList();
         List<Long> reviewerIds = requests.stream().map(ClubJoinRequestEntity::getReviewedBy).filter(Objects::nonNull).distinct().toList();
@@ -197,6 +212,16 @@ public class ManagerClubService {
     @Transactional
     public ManagerClubJoinRequestResponse approveJoinRequest(Long clubId, Long requestId) {
         AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        return approveJoinRequestInternal(clubId, requestId, manager);
+    }
+
+    @Transactional
+    public ManagerClubJoinRequestResponse approveJoinRequestAsCadre(Long clubId, Long requestId) {
+        AuthenticatedUser operator = requireCadreJoinApproval(clubId);
+        return approveJoinRequestInternal(clubId, requestId, operator);
+    }
+
+    private ManagerClubJoinRequestResponse approveJoinRequestInternal(Long clubId, Long requestId, AuthenticatedUser operator) {
         ClubJoinRequestEntity request = getRequiredJoinRequest(clubId, requestId);
         lockRequiredStudentUser(request.getStudentUserId());
 
@@ -222,10 +247,10 @@ public class ManagerClubService {
 
         if (request.getStatus() != ClubJoinRequestStatus.APPROVED) {
             request.setStatus(ClubJoinRequestStatus.APPROVED);
-            request.setReviewedBy(manager.userId());
+            request.setReviewedBy(operator.userId());
             request.setReviewedAt(Instant.now());
             request = clubJoinRequestRepository.save(request);
-            auditService.create("MANAGER_CLUB_JOIN_REQUEST_APPROVED", manager.userId(), "CLUB_JOIN_REQUEST", String.valueOf(request.getId()), "Club manager approved a join request");
+            auditService.create("MANAGER_CLUB_JOIN_REQUEST_APPROVED", operator.userId(), "CLUB_JOIN_REQUEST", String.valueOf(request.getId()), "Club join request approved");
         }
 
         return buildJoinRequestResponse(request);
@@ -234,6 +259,16 @@ public class ManagerClubService {
     @Transactional
     public ManagerClubJoinRequestResponse rejectJoinRequest(Long clubId, Long requestId) {
         AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        return rejectJoinRequestInternal(clubId, requestId, manager);
+    }
+
+    @Transactional
+    public ManagerClubJoinRequestResponse rejectJoinRequestAsCadre(Long clubId, Long requestId) {
+        AuthenticatedUser operator = requireCadreJoinApproval(clubId);
+        return rejectJoinRequestInternal(clubId, requestId, operator);
+    }
+
+    private ManagerClubJoinRequestResponse rejectJoinRequestInternal(Long clubId, Long requestId, AuthenticatedUser operator) {
         ClubJoinRequestEntity request = getRequiredJoinRequest(clubId, requestId);
 
         if (request.getStatus() == ClubJoinRequestStatus.APPROVED) {
@@ -242,10 +277,10 @@ public class ManagerClubService {
 
         if (request.getStatus() != ClubJoinRequestStatus.REJECTED) {
             request.setStatus(ClubJoinRequestStatus.REJECTED);
-            request.setReviewedBy(manager.userId());
+            request.setReviewedBy(operator.userId());
             request.setReviewedAt(Instant.now());
             request = clubJoinRequestRepository.save(request);
-            auditService.create("MANAGER_CLUB_JOIN_REQUEST_REJECTED", manager.userId(), "CLUB_JOIN_REQUEST", String.valueOf(request.getId()), "Club manager rejected a join request");
+            auditService.create("MANAGER_CLUB_JOIN_REQUEST_REJECTED", operator.userId(), "CLUB_JOIN_REQUEST", String.valueOf(request.getId()), "Club join request rejected");
         }
 
         return buildJoinRequestResponse(request);
@@ -265,6 +300,23 @@ public class ManagerClubService {
                 loadStudentUserMap(List.of(studentUserId)),
                 loadStudentInfoMap(List.of(studentUserId)),
                 clubDutySupport.loadDutyMapByIds(saved.getDutyId() == null ? List.of() : List.of(saved.getDutyId()))
+        );
+    }
+
+    @Transactional
+    public void updateMemberLabel(Long clubId, Long studentUserId, ClubMemberLabelUpdateRequest request) {
+        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        ClubStudentMemberEntity member = clubStudentMemberRepository.findByClubIdAndStudentUserId(clubId, studentUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club member not found"));
+
+        member.setMemberLabel(request.label());
+        clubStudentMemberRepository.save(member);
+        auditService.create(
+                "MANAGER_CLUB_MEMBER_LABEL_UPDATED",
+                manager.userId(),
+                "CLUB_MEMBER",
+                String.valueOf(member.getId()),
+                "Club manager updated a member label"
         );
     }
 
@@ -348,6 +400,7 @@ public class ManagerClubService {
                 info == null ? "" : defaultString(info.getGrade()),
                 info == null ? "" : defaultString(info.getClassName()),
                 member.getRole() == null ? ClubMemberRole.MEMBER.name() : member.getRole().name(),
+                member.getMemberLabel() == null ? "FORMAL" : member.getMemberLabel().name(),
                 duty == null ? null : duty.getId(),
                 duty == null ? "" : duty.getName(),
                 clubDutySupport.toPermissionValues(duty),
@@ -445,6 +498,18 @@ public class ManagerClubService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "student role required");
         }
         return user;
+    }
+
+    private AuthenticatedUser requireCadreJoinApproval(Long clubId) {
+        AuthenticatedUser operator = currentUserProvider.getRequiredUser();
+        if (operator.role().isSystemAdmin()) {
+            return operator;
+        }
+        if (operator.role() != UserRole.STUDENT) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "join approval permission denied");
+        }
+        clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.JOIN_APPROVAL);
+        return operator;
     }
 
     private ClubMemberRole parseMemberRole(String value) {

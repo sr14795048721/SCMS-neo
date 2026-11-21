@@ -8,6 +8,38 @@
     "backHome": "返回首页",
     "goLogin": "前往登录"
   },
+  "embed": {
+    "back": "返回工作台",
+    "openNewWindow": "新窗口打开",
+    "loading": "正在进入…",
+    "ticketFailed": "单点登录票据获取失败，请稍后重试。",
+    "course": {
+      "title": "修远云课",
+      "subtitle": "在线课程与学习进度"
+    },
+    "material": {
+      "title": "物资系统",
+      "subtitle": "物资台账与出入库管理"
+    },
+    "invalid": {
+      "title": "无法打开子系统",
+      "message": "子系统地址无效，请从工作台重新进入。"
+    },
+    "forbidden": {
+      "title": "无权访问",
+      "message": "当前账号没有该子系统的访问权限。"
+    }
+  },
+  "bridge": {
+    "loading": "正在为你跳转…"
+  },
+  "shell": {
+    "navLabel": "子系统导航",
+    "home": "工作台",
+    "course": "云课",
+    "material": "物资系统",
+    "logout": "退出"
+  },
   "pages": {
     "student": {
       "title": "学生工作台",

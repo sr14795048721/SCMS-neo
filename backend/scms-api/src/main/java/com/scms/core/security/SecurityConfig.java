@@ -52,7 +52,8 @@ public class SecurityConfig {
                 "http://localhost:3000",
                 "http://127.0.0.1:3000",
                 "https://kgwl.fun",
-                "https://www.kgwl.fun"
+                "https://www.kgwl.fun",
+                "https://sman.jfxt123.xyz"
         ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));

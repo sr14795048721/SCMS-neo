@@ -15,6 +15,7 @@ import com.scms.core.club.repository.ClubJoinRequestRepository;
 import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.club.service.ClubDutySupport;
 import com.scms.core.club.service.ManagerClubService;
 import com.scms.core.common.error.ErrorCode;
@@ -60,6 +61,7 @@ class ManagerClubServiceTest {
     private AuditService auditService;
     private NotificationService notificationService;
     private ClubDutySupport clubDutySupport;
+    private ClubDutyAccessService clubDutyAccessService;
     private ManagerClubService managerClubService;
 
     @BeforeEach
@@ -76,6 +78,7 @@ class ManagerClubServiceTest {
         auditService = mock(AuditService.class);
         notificationService = mock(NotificationService.class);
         clubDutySupport = mock(ClubDutySupport.class);
+        clubDutyAccessService = mock(ClubDutyAccessService.class);
 
         managerClubService = new ManagerClubService(
                 clubRepository,
@@ -89,7 +92,8 @@ class ManagerClubServiceTest {
                 currentUserProvider,
                 auditService,
                 notificationService,
-                clubDutySupport
+                clubDutySupport,
+                clubDutyAccessService
         );
 
         when(userRepository.findAllByIdInAndRole(any(), any())).thenReturn(List.of());

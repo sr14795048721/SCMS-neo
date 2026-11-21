@@ -8,7 +8,7 @@ import com.scms.core.attendance.dto.ManagerAttendanceSessionCreateRequest;
 import com.scms.core.attendance.dto.ManagerAttendanceSessionDetailResponse;
 import com.scms.core.attendance.repository.AttendanceRecordRepository;
 import com.scms.core.attendance.repository.AttendanceSessionRepository;
-import com.scms.core.attendance.service.AttendanceSignatureStorageService;
+import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.attendance.service.ManagerAttendanceSessionService;
 import com.scms.core.audit.service.AuditService;
 import com.scms.core.club.domain.ClubEntity;
@@ -16,8 +16,7 @@ import com.scms.core.club.domain.ClubStudentMemberEntity;
 import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
-import com.scms.core.common.error.ErrorCode;
-import com.scms.core.common.exception.BusinessException;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.score.domain.ScoreRecordEntity;
 import com.scms.core.score.domain.ScoreRuleEntity;
 import com.scms.core.score.domain.ScoreRuleScope;
@@ -35,7 +34,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -46,7 +44,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
@@ -60,6 +57,7 @@ class ManagerAttendanceSessionServiceTest {
 
     private AttendanceSessionRepository attendanceSessionRepository;
     private AttendanceRecordRepository attendanceRecordRepository;
+    private ActivityRepository activityRepository;
     private ClubRepository clubRepository;
     private ClubManagerBindingRepository clubManagerBindingRepository;
     private ClubStudentMemberRepository clubStudentMemberRepository;
@@ -68,14 +66,15 @@ class ManagerAttendanceSessionServiceTest {
     private StudentInfoRepository studentInfoRepository;
     private UserRepository userRepository;
     private CurrentUserProvider currentUserProvider;
+    private ClubDutyAccessService clubDutyAccessService;
     private AuditService auditService;
-    private AttendanceSignatureStorageService signatureStorageService;
     private ManagerAttendanceSessionService service;
 
     @BeforeEach
     void setUp() {
         attendanceSessionRepository = mock(AttendanceSessionRepository.class);
         attendanceRecordRepository = mock(AttendanceRecordRepository.class);
+        activityRepository = mock(ActivityRepository.class);
         clubRepository = mock(ClubRepository.class);
         clubManagerBindingRepository = mock(ClubManagerBindingRepository.class);
         clubStudentMemberRepository = mock(ClubStudentMemberRepository.class);
@@ -84,11 +83,12 @@ class ManagerAttendanceSessionServiceTest {
         studentInfoRepository = mock(StudentInfoRepository.class);
         userRepository = mock(UserRepository.class);
         currentUserProvider = mock(CurrentUserProvider.class);
+        clubDutyAccessService = mock(ClubDutyAccessService.class);
         auditService = mock(AuditService.class);
-        signatureStorageService = mock(AttendanceSignatureStorageService.class);
         service = new ManagerAttendanceSessionService(
                 attendanceSessionRepository,
                 attendanceRecordRepository,
+                activityRepository,
                 clubRepository,
                 clubManagerBindingRepository,
                 clubStudentMemberRepository,
@@ -97,8 +97,8 @@ class ManagerAttendanceSessionServiceTest {
                 studentInfoRepository,
                 userRepository,
                 currentUserProvider,
-                auditService,
-                signatureStorageService
+                clubDutyAccessService,
+                auditService
         );
     }
 
@@ -144,11 +144,15 @@ class ManagerAttendanceSessionServiceTest {
         when(attendanceRecordRepository.findAllBySessionIdIn(List.of(15L))).thenAnswer(invocation -> List.copyOf(savedRecords));
         when(attendanceRecordRepository.findAllBySessionIdOrderByCreatedAtAscIdAsc(15L)).thenAnswer(invocation -> List.copyOf(savedRecords));
 
-        ManagerAttendanceSessionDetailResponse response = service.createSession(3L, new ManagerAttendanceSessionCreateRequest("第1次社团课", 7L));
+        ManagerAttendanceSessionDetailResponse response = service.createSession(
+                3L,
+                new ManagerAttendanceSessionCreateRequest("第1次社团课", 7L, Instant.now().plusSeconds(3600), null)
+        );
 
         assertEquals(15L, response.session().sessionId());
         assertNotNull(response.session().shareToken());
         assertFalse(response.session().shareToken().isBlank());
+        assertNotNull(response.session().endsAt());
         assertEquals(2, response.members().size());
         assertEquals("张三", response.members().get(0).displayName());
         assertEquals(AttendanceRecordStatus.PENDING.name(), response.members().get(0).status());
@@ -200,64 +204,15 @@ class ManagerAttendanceSessionServiceTest {
             return entity;
         });
 
-        ManagerAttendanceSessionDetailResponse response = service.settle(3L, 18L);
+        ManagerAttendanceSessionDetailResponse response = service.endSession(3L, 18L);
 
         assertEquals(AttendanceSessionStatus.COMPLETED.name(), response.session().status());
         assertEquals(2, response.session().settledCount());
         assertEquals(2, savedScoreRecords.size());
         assertEquals(18L, savedScoreRecords.get(0).getAttendanceSessionId());
         assertEquals(3, savedScoreRecords.get(0).getScoreDelta());
-        assertEquals("社团课签到：第2次社团课", savedScoreRecords.get(0).getReason());
+        assertEquals("社团签到：第2次社团课", savedScoreRecords.get(0).getReason());
         verify(scoreRecordRepository).deleteAllByAttendanceSessionId(18L);
-    }
-
-    @Test
-    void resolveSignatureShouldReturnStoredSignatureForOwner() {
-        AttendanceSessionEntity session = new AttendanceSessionEntity();
-        setId(session, 18L);
-        session.setClubId(3L);
-        session.setTitle("第2次社团课");
-        session.setScoreRuleId(7L);
-        session.setCreatedBy(9L);
-        session.setStatus(AttendanceSessionStatus.OPEN);
-
-        AttendanceRecordEntity signed = attendanceRecord(18L, 21L, AttendanceRecordStatus.CHECKED_IN);
-        signed.setSignaturePath("abc.png");
-
-        when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(9L, "manager", UserRole.CLUB_MANAGER));
-        when(clubManagerBindingRepository.existsByClubIdAndManagerUserId(3L, 9L)).thenReturn(true);
-        when(attendanceSessionRepository.findByIdAndClubId(18L, 3L)).thenReturn(Optional.of(session));
-        when(attendanceRecordRepository.findBySessionIdAndStudentUserId(18L, 21L)).thenReturn(Optional.of(signed));
-        when(signatureStorageService.resolveContent("abc.png")).thenReturn(Path.of("data/attendance-signatures/abc.png"));
-
-        Path resolved = service.resolveSignature(3L, 18L, 21L);
-
-        assertEquals(Path.of("data/attendance-signatures/abc.png"), resolved);
-    }
-
-    @Test
-    void resolveSignatureShouldRejectWhenSignatureMissing() {
-        AttendanceSessionEntity session = new AttendanceSessionEntity();
-        setId(session, 18L);
-        session.setClubId(3L);
-        session.setTitle("第2次社团课");
-        session.setScoreRuleId(7L);
-        session.setCreatedBy(9L);
-        session.setStatus(AttendanceSessionStatus.OPEN);
-
-        AttendanceRecordEntity pending = attendanceRecord(18L, 21L, AttendanceRecordStatus.PENDING);
-
-        when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(9L, "manager", UserRole.CLUB_MANAGER));
-        when(clubManagerBindingRepository.existsByClubIdAndManagerUserId(3L, 9L)).thenReturn(true);
-        when(attendanceSessionRepository.findByIdAndClubId(18L, 3L)).thenReturn(Optional.of(session));
-        when(attendanceRecordRepository.findBySessionIdAndStudentUserId(18L, 21L)).thenReturn(Optional.of(pending));
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> service.resolveSignature(3L, 18L, 21L)
-        );
-
-        assertEquals(ErrorCode.NOT_FOUND, exception.getErrorCode());
     }
 
     private ClubEntity club(Long id, String name) {

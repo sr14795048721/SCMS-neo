@@ -1,6 +1,7 @@
 package com.scms.core.score.service;
 
 import com.scms.core.audit.service.AuditService;
+import com.scms.core.club.domain.ClubDutyPermission;
 import com.scms.core.club.domain.ClubEntity;
 import com.scms.core.club.domain.ClubStatus;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
@@ -8,6 +9,7 @@ import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRelationCountProjection;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.score.domain.ScoreRecordEntity;
@@ -20,6 +22,7 @@ import com.scms.core.score.dto.AdminScoreRuleMutationRequest;
 import com.scms.core.score.dto.ClubScoreRankingResponse;
 import com.scms.core.score.dto.ClubScoreRecordMutationRequest;
 import com.scms.core.score.dto.ClubScoreRecordResponse;
+import com.scms.core.score.dto.ClubScoreRuleMutationRequest;
 import com.scms.core.score.dto.ScoreRuleResponse;
 import com.scms.core.score.dto.ScoreSummaryClubResponse;
 import com.scms.core.score.dto.ScoreSummaryResponse;
@@ -66,6 +69,7 @@ public class ScoreService {
     private final CurrentUserProvider currentUserProvider;
     private final AuditService auditService;
     private final ScoreBalanceService scoreBalanceService;
+    private final ClubDutyAccessService clubDutyAccessService;
 
     public ScoreService(ScoreRuleRepository scoreRuleRepository,
                         ScoreRecordRepository scoreRecordRepository,
@@ -76,7 +80,8 @@ public class ScoreService {
                         StudentInfoRepository studentInfoRepository,
                         CurrentUserProvider currentUserProvider,
                         AuditService auditService,
-                        ScoreBalanceService scoreBalanceService) {
+                        ScoreBalanceService scoreBalanceService,
+                        ClubDutyAccessService clubDutyAccessService) {
         this.scoreRuleRepository = scoreRuleRepository;
         this.scoreRecordRepository = scoreRecordRepository;
         this.clubRepository = clubRepository;
@@ -87,6 +92,7 @@ public class ScoreService {
         this.currentUserProvider = currentUserProvider;
         this.auditService = auditService;
         this.scoreBalanceService = scoreBalanceService;
+        this.clubDutyAccessService = clubDutyAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -131,8 +137,58 @@ public class ScoreService {
     }
 
     @Transactional(readOnly = true)
+    public List<ScoreRuleResponse> listClubManagedRules(Long clubId) {
+        requireClubRuleReadAccess(clubId);
+        getRequiredClub(clubId);
+
+        return buildRuleResponses(scoreRuleRepository.findAllByOrderByCreatedAtDescIdDesc()
+                .stream()
+                .filter(rule -> rule.getScopeType() == ScoreRuleScope.CLUB)
+                .filter(rule -> Objects.equals(rule.getClubId(), clubId))
+                .toList());
+    }
+
+    @Transactional
+    public ScoreRuleResponse createClubRule(Long clubId, ClubScoreRuleMutationRequest request) {
+        AuthenticatedUser operator = requireClubScoreAccess(clubId);
+        ClubEntity club = requireActiveClub(clubId);
+
+        ScoreRuleEntity entity = new ScoreRuleEntity();
+        entity.setCreatedBy(operator.userId());
+        applyClubRuleMutation(entity, club.getId(), request);
+
+        ScoreRuleEntity saved = scoreRuleRepository.save(entity);
+        auditService.create("CLUB_SCORE_RULE_CREATED", operator.userId(), "SCORE_RULE", String.valueOf(saved.getId()), "Club score rule created");
+        return buildRuleResponses(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public ScoreRuleResponse updateClubRule(Long clubId, Long ruleId, ClubScoreRuleMutationRequest request) {
+        AuthenticatedUser operator = requireClubScoreAccess(clubId);
+        ClubEntity club = requireActiveClub(clubId);
+        ScoreRuleEntity entity = requireClubRule(club.getId(), ruleId);
+        applyClubRuleMutation(entity, club.getId(), request);
+
+        ScoreRuleEntity saved = scoreRuleRepository.save(entity);
+        auditService.create("CLUB_SCORE_RULE_UPDATED", operator.userId(), "SCORE_RULE", String.valueOf(saved.getId()), "Club score rule updated");
+        return buildRuleResponses(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public void deleteClubRule(Long clubId, Long ruleId) {
+        AuthenticatedUser operator = requireClubScoreAccess(clubId);
+        ClubEntity club = requireActiveClub(clubId);
+        ScoreRuleEntity entity = requireClubRule(club.getId(), ruleId);
+        if (scoreRecordRepository.countByRuleId(ruleId) > 0) {
+            throw new BusinessException(ErrorCode.DEPENDENCY_EXISTS, "score rule is still referenced by score records");
+        }
+        scoreRuleRepository.delete(entity);
+        auditService.create("CLUB_SCORE_RULE_DELETED", operator.userId(), "SCORE_RULE", String.valueOf(ruleId), "Club score rule deleted");
+    }
+
+    @Transactional(readOnly = true)
     public List<ScoreRuleResponse> listClubRules(Long clubId) {
-        requireAdminOrManagerForClub(clubId);
+        requireClubRuleReadAccess(clubId);
         getRequiredClub(clubId);
 
         List<ScoreRuleEntity> rules = scoreRuleRepository.findAllByOrderByCreatedAtDescIdDesc()
@@ -150,7 +206,7 @@ public class ScoreService {
 
     @Transactional(readOnly = true)
     public List<ClubScoreRecordResponse> listClubScores(Long clubId) {
-        requireAdminOrManagerForClub(clubId);
+        requireClubScoreAccess(clubId);
         getRequiredClub(clubId);
 
         List<ScoreRecordEntity> records = scoreRecordRepository.findAllByClubIdOrderByCreatedAtDescIdDesc(clubId);
@@ -185,7 +241,7 @@ public class ScoreService {
 
     @Transactional
     public ClubScoreRecordResponse addClubScore(Long clubId, ClubScoreRecordMutationRequest request) {
-        AuthenticatedUser operator = requireAdminOrManagerForClub(clubId);
+        AuthenticatedUser operator = requireClubScoreAccess(clubId);
         getRequiredClub(clubId);
 
         Long userId = request.userId();
@@ -207,12 +263,10 @@ public class ScoreService {
                 throw new BusinessException(ErrorCode.FORBIDDEN, "score rule does not belong to the club");
             }
             scoreDelta = rule.getScoreDelta();
-        } else if (!operator.role().isSystemAdmin()) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "club manager must select a score rule");
         }
 
-        if (scoreDelta == null) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "score delta is required");
+        if (scoreDelta == null || scoreDelta == 0) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "score delta must not be zero");
         }
 
         String reason = trimToNull(request.reason());
@@ -334,7 +388,7 @@ public class ScoreService {
 
     @Transactional
     public void deleteClubScoreRecord(Long clubId, Long recordId) {
-        AuthenticatedUser operator = requireAdminOrManagerForClub(clubId);
+        AuthenticatedUser operator = requireClubScoreAccess(clubId);
         getRequiredClub(clubId);
         ScoreRecordEntity record = getRequiredRecord(recordId);
         if (!Objects.equals(record.getClubId(), clubId)) {
@@ -389,7 +443,7 @@ public class ScoreService {
 
     @Transactional(readOnly = true)
     public List<ClubScoreRankingResponse> getClubRankingsForManager(Long clubId, String range) {
-        requireAdminOrManagerForClub(clubId);
+        requireClubScoreAccess(clubId);
         getRequiredClub(clubId);
         return buildClubRankings(clubId, range);
     }
@@ -636,16 +690,72 @@ public class ScoreService {
         return currentUser;
     }
 
-    private AuthenticatedUser requireAdminOrManagerForClub(Long clubId) {
+    private AuthenticatedUser requireClubScoreAccess(Long clubId) {
         AuthenticatedUser currentUser = currentUserProvider.getRequiredUser();
         if (currentUser.role().isSystemAdmin()) {
             return currentUser;
         }
-        if (currentUser.role() == UserRole.CLUB_MANAGER
-                && clubManagerBindingRepository.existsByClubIdAndManagerUserId(clubId, currentUser.userId())) {
+        if (currentUser.role() == UserRole.CLUB_MANAGER) {
+            if (!clubManagerBindingRepository.existsByClubIdAndManagerUserId(clubId, currentUser.userId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "club score permission denied");
+            }
+            return currentUser;
+        }
+        if (currentUser.role() == UserRole.STUDENT) {
+            clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.SCORE_MANAGEMENT);
             return currentUser;
         }
         throw new BusinessException(ErrorCode.FORBIDDEN, "club score permission denied");
+    }
+
+    private AuthenticatedUser requireClubRuleReadAccess(Long clubId) {
+        AuthenticatedUser currentUser = currentUserProvider.getRequiredUser();
+        if (currentUser.role().isSystemAdmin()) {
+            return currentUser;
+        }
+        if (currentUser.role() == UserRole.CLUB_MANAGER) {
+            if (!clubManagerBindingRepository.existsByClubIdAndManagerUserId(clubId, currentUser.userId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "club score permission denied");
+            }
+            return currentUser;
+        }
+        if (currentUser.role() == UserRole.STUDENT) {
+            ClubStudentMemberEntity membership = clubDutyAccessService.requireMembership(clubId);
+            if (clubDutyAccessService.hasPermission(membership, ClubDutyPermission.SCORE_MANAGEMENT)
+                    || clubDutyAccessService.hasPermission(membership, ClubDutyPermission.ATTENDANCE_MANAGEMENT)) {
+                return currentUser;
+            }
+            throw new BusinessException(ErrorCode.FORBIDDEN, "club score rule read permission denied");
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "club score rule read permission denied");
+    }
+
+    private ClubEntity requireActiveClub(Long clubId) {
+        ClubEntity club = getRequiredClub(clubId);
+        if (club.getStatus() != ClubStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.CONFLICT, "club scoring requires an active club");
+        }
+        return club;
+    }
+
+    private ScoreRuleEntity requireClubRule(Long clubId, Long ruleId) {
+        ScoreRuleEntity entity = getRequiredRule(ruleId);
+        if (entity.getScopeType() != ScoreRuleScope.CLUB || !Objects.equals(entity.getClubId(), clubId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "score rule does not belong to the club");
+        }
+        return entity;
+    }
+
+    private void applyClubRuleMutation(ScoreRuleEntity entity, Long clubId, ClubScoreRuleMutationRequest request) {
+        entity.setName(normalizeRuleName(request.name()));
+        Integer scoreDelta = request.scoreDelta();
+        if (scoreDelta == null || scoreDelta == 0) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "score delta must not be zero");
+        }
+        entity.setScoreDelta(scoreDelta);
+        entity.setScopeType(ScoreRuleScope.CLUB);
+        entity.setClubId(clubId);
+        entity.setStatus(parseRuleStatus(request.status() == null ? ScoreRuleStatus.ACTIVE.name() : request.status()));
     }
 
     private ScoreRuleScope parseRuleScope(String value) {

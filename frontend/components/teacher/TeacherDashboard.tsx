@@ -13,6 +13,7 @@ import { ManagerClubSummary } from "../../lib/manager/clubTypes";
 import { fetchNotificationSummaryRequest, markNotificationReadRequest } from "../../lib/notifications/client";
 import { NotificationItem, NotificationSummary } from "../../lib/notifications/types";
 import { useManagerPortalState } from "../../lib/manager/useManagerPortalState";
+import { portalPagePath, PortalTarget } from "../../lib/portal/sso";
 import { PRIMARY_APP_CLUB_NAME } from "../../lib/club/appIdentity";
 import shellStyles from "../../styles/teacherShell.module.css";
 import styles from "../../styles/teacherClubs.module.css";
@@ -35,6 +36,8 @@ type ShortcutItem = {
   descriptionKey: string;
   path: string;
   enabled: boolean;
+  external?: boolean;
+  portalTarget?: PortalTarget;
 };
 
 const shortcutItems: ShortcutItem[] = [
@@ -78,6 +81,24 @@ const shortcutItems: ShortcutItem[] = [
     titleKey: "shortcuts.versionChangelog.title",
     descriptionKey: "shortcuts.versionChangelog.description",
     path: "/club-admin/version-changelog",
+    enabled: true
+  },
+  {
+    icon: "fas fa-graduation-cap",
+    titleKey: "shortcuts.course.title",
+    descriptionKey: "shortcuts.course.description",
+    path: "/scms/course/",
+    external: true,
+    portalTarget: "course",
+    enabled: true
+  },
+  {
+    icon: "fas fa-boxes-stacked",
+    titleKey: "shortcuts.material.title",
+    descriptionKey: "shortcuts.material.description",
+    path: "https://wz.jfxt123.xyz/",
+    external: true,
+    portalTarget: "material",
     enabled: true
   }
 ];
@@ -311,6 +332,10 @@ export function TeacherDashboard() {
                 onClick={() => {
                   if (!item.enabled) {
                     notify.info(t("messages.comingSoon", { name: t(item.titleKey) }));
+                    return;
+                  }
+                  if (item.external) {
+                    router.push(portalPagePath(item.portalTarget ?? "course"));
                     return;
                   }
                   if (item.path === "/club-admin") {

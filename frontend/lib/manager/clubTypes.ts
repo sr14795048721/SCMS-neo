@@ -1,6 +1,7 @@
 export const CLUB_DUTY_PERMISSION_VALUES = [
   "SCORE_MANAGEMENT",
   "ACTIVITY_MANAGEMENT",
+  "ATTENDANCE_MANAGEMENT",
   "JOIN_APPROVAL",
   "NEWS_PUBLISH"
 ] as const;
@@ -40,6 +41,10 @@ export type ManagerClubDetail = {
   updatedAt: string | null;
 };
 
+export const CLUB_MEMBER_LABEL_VALUES = ["FORMAL", "AUDITOR"] as const;
+
+export type ClubMemberLabel = (typeof CLUB_MEMBER_LABEL_VALUES)[number];
+
 export type ManagerClubMember = {
   userId: number;
   username: string;
@@ -48,6 +53,7 @@ export type ManagerClubMember = {
   grade: string;
   className: string;
   role: string;
+  memberLabel: string;
   dutyId: number | null;
   dutyName: string;
   dutyPermissions: ClubDutyPermission[];
@@ -79,6 +85,10 @@ export type ClubDutyMutationPayload = {
 
 export type UpdateClubMemberDutyPayload = {
   dutyId: number | null;
+};
+
+export type UpdateClubMemberLabelPayload = {
+  label: ClubMemberLabel;
 };
 
 export type CreateClubJoinRequestPayload = {

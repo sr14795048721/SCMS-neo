@@ -5,12 +5,14 @@ import com.scms.core.common.web.ApiResponseFactory;
 import com.scms.core.score.dto.ClubScoreRankingResponse;
 import com.scms.core.score.dto.ClubScoreRecordMutationRequest;
 import com.scms.core.score.dto.ClubScoreRecordResponse;
+import com.scms.core.score.dto.ClubScoreRuleMutationRequest;
 import com.scms.core.score.dto.ScoreRuleResponse;
 import com.scms.core.score.service.ScoreService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,6 +38,31 @@ public class ManagerScoreController {
     @GetMapping("/score-rules")
     public ApiResponse<List<ScoreRuleResponse>> listRules(@PathVariable("clubId") Long clubId) {
         return responseFactory.success(scoreService.listClubRules(clubId));
+    }
+
+    @GetMapping("/score-rules/managed")
+    public ApiResponse<List<ScoreRuleResponse>> listManagedRules(@PathVariable("clubId") Long clubId) {
+        return responseFactory.success(scoreService.listClubManagedRules(clubId));
+    }
+
+    @PostMapping("/score-rules")
+    public ApiResponse<ScoreRuleResponse> createRule(@PathVariable("clubId") Long clubId,
+                                                     @Valid @RequestBody ClubScoreRuleMutationRequest request) {
+        return responseFactory.success(scoreService.createClubRule(clubId, request));
+    }
+
+    @PatchMapping("/score-rules/{ruleId}")
+    public ApiResponse<ScoreRuleResponse> updateRule(@PathVariable("clubId") Long clubId,
+                                                     @PathVariable("ruleId") Long ruleId,
+                                                     @Valid @RequestBody ClubScoreRuleMutationRequest request) {
+        return responseFactory.success(scoreService.updateClubRule(clubId, ruleId, request));
+    }
+
+    @DeleteMapping("/score-rules/{ruleId}")
+    public ApiResponse<Void> deleteRule(@PathVariable("clubId") Long clubId,
+                                        @PathVariable("ruleId") Long ruleId) {
+        scoreService.deleteClubRule(clubId, ruleId);
+        return responseFactory.success(null);
     }
 
     @GetMapping("/score-records")

@@ -5,6 +5,7 @@ import com.scms.core.club.domain.ClubStudentMemberEntity;
 import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.score.domain.ScoreRecordEntity;
@@ -53,6 +54,7 @@ class ScoreServiceTest {
     private CurrentUserProvider currentUserProvider;
     private AuditService auditService;
     private ScoreBalanceService scoreBalanceService;
+    private ClubDutyAccessService clubDutyAccessService;
     private ScoreService scoreService;
 
     @BeforeEach
@@ -67,6 +69,7 @@ class ScoreServiceTest {
         currentUserProvider = mock(CurrentUserProvider.class);
         auditService = mock(AuditService.class);
         scoreBalanceService = mock(ScoreBalanceService.class);
+        clubDutyAccessService = mock(ClubDutyAccessService.class);
 
         scoreService = new ScoreService(
                 scoreRuleRepository,
@@ -78,7 +81,8 @@ class ScoreServiceTest {
                 studentInfoRepository,
                 currentUserProvider,
                 auditService,
-                scoreBalanceService
+                scoreBalanceService,
+                clubDutyAccessService
         );
 
         when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(1L, "admin", UserRole.ADMIN));

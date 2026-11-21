@@ -10,6 +10,7 @@ public record ManagerClubMemberResponse(
         String grade,
         String className,
         String role,
+        String memberLabel,
         Long dutyId,
         String dutyName,
         java.util.List<String> dutyPermissions,

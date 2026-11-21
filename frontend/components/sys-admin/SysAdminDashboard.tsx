@@ -10,6 +10,7 @@ import { useT } from "../../lib/i18n/useT";
 import { useNotify } from "../../lib/notify/useNotify";
 import { fetchNotificationSummaryRequest, markNotificationReadRequest } from "../../lib/notifications/client";
 import { NotificationItem, NotificationSummary } from "../../lib/notifications/types";
+import { portalPagePath, PortalTarget } from "../../lib/portal/sso";
 import styles from "../../styles/sysAdmin.module.css";
 
 type StatTone = "blue" | "green" | "orange" | "purple";
@@ -37,6 +38,8 @@ type MenuItemConfig = {
   description?: string;
   path: string;
   enabled: boolean;
+  external?: boolean;
+  portalTarget?: PortalTarget;
 };
 
 type NotificationSummaryResponse = {
@@ -159,6 +162,24 @@ const baseMenuItems: MenuItemConfig[] = [
     descriptionKey: "menu.competitionTracking.description",
     path: "/sys-admin/competitions",
     enabled: true
+  },
+  {
+    icon: "fas fa-graduation-cap",
+    titleKey: "menu.course.title",
+    descriptionKey: "menu.course.description",
+    path: "/scms/course/",
+    external: true,
+    portalTarget: "course",
+    enabled: true
+  },
+  {
+    icon: "fas fa-boxes-stacked",
+    titleKey: "menu.material.title",
+    descriptionKey: "menu.material.description",
+    path: "https://wz.jfxt123.xyz/",
+    external: true,
+    portalTarget: "material",
+    enabled: true
   }
 ];
 
@@ -201,6 +222,11 @@ export function SysAdminDashboard() {
   const handleMenuClick = (item: MenuItemConfig) => {
     if (!item.enabled) {
       notify.info(t("messages.comingSoon", { name: resolveMenuLabel(item, t) }));
+      return;
+    }
+    if (item.external) {
+      const target = item.portalTarget ?? "course";
+      router.push(portalPagePath(target));
       return;
     }
     router.push(item.path);

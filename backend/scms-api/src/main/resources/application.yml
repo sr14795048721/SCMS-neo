@@ -68,7 +68,6 @@ scms:
     reward-image-root: ${SCMS_STORAGE_REWARD_IMAGE_ROOT:./data/core-reward-images}
     manager-avatar-root: ${SCMS_STORAGE_MANAGER_AVATAR_ROOT:./data/manager-avatars}
     student-avatar-root: ${SCMS_STORAGE_STUDENT_AVATAR_ROOT:./data/student-avatars}
-    attendance-signature-root: ${SCMS_STORAGE_ATTENDANCE_SIGNATURE_ROOT:./data/attendance-signatures}
   media:
     ffmpeg-path: ${SCMS_MEDIA_FFMPEG_PATH:ffmpeg}
     banner-image-max-width: ${SCMS_MEDIA_BANNER_IMAGE_MAX_WIDTH:1600}
@@ -87,8 +86,13 @@ scms:
     base-url: ${SCMS_AI_BASE_URL:https://api.siliconflow.cn}
     api-key: ${SCMS_AI_API_KEY:}
     model: ${SCMS_AI_MODEL:Pro/deepseek-ai/DeepSeek-V3.1-Terminus}
+    ocr-model: ${SCMS_AI_OCR_MODEL:Qwen/Qwen2.5-VL-32B-Instruct}
     system-prompt: ${SCMS_AI_SYSTEM_PROMPT:You are a helpful assistant}
     timeout-seconds: ${SCMS_AI_TIMEOUT_SECONDS:60}
+  portal:
+    sso:
+      secret: ${PORTAL_SSO_SECRET:dev-portal-sso-secret-change-me}
+      ticket-ttl-seconds: ${PORTAL_SSO_TICKET_TTL_SECONDS:60}
 
 demo:
   observer-token: ${SCMS_DEMO_OBSERVER_TOKEN:yinzhi-demo}

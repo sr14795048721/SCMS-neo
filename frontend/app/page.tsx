@@ -213,12 +213,13 @@ export default function HomePage() {
   };
 
   const handleQuickLink = (action: "login" | "clubs" | "activity" | "feedback") => {
+    // /scms must match basePath in next.config.mjs (string concat does not auto-add basePath)
     if (action === "login") {
-      window.location.href = "/login";
+      window.location.href = "/scms/login";
       return;
     }
     if (action === "activity") {
-      window.location.href = "/student/activities";
+      window.location.href = "/scms/student/activities";
       return;
     }
     if (action === "feedback") {

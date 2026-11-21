@@ -4,7 +4,8 @@ import { authorizedFetch } from "../auth/client";
 import {
   ClubDutyMutationPayload,
   CreateClubJoinRequestPayload,
-  UpdateClubMemberDutyPayload
+  UpdateClubMemberDutyPayload,
+  UpdateClubMemberLabelPayload
 } from "./clubTypes";
 import { ManagerClubAppWorkspacePayload } from "./appWorkspaceTypes";
 import { ManagerClubAppWorkspaceProjectDemoPayload } from "./appWorkspaceDemoTypes";
@@ -136,6 +137,21 @@ export async function updateManagerClubMemberDutyRequest(
   payload: UpdateClubMemberDutyPayload
 ) {
   return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}/duty`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+}
+
+export async function updateManagerClubMemberLabelRequest(
+  clubId: number,
+  studentUserId: number,
+  payload: UpdateClubMemberLabelPayload
+) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}/label`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json"

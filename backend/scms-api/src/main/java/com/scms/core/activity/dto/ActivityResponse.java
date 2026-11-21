@@ -13,6 +13,7 @@ public record ActivityResponse(
         int capacity,
         String status,
         Long createdBy,
-        Instant createdAt
+        Instant createdAt,
+        String openAttendanceShareToken
 ) {
 }

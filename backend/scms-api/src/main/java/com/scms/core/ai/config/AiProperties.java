@@ -11,6 +11,7 @@ public class AiProperties {
     private String baseUrl = "https://api.siliconflow.cn";
     private String apiKey = "";
     private String model = "Pro/deepseek-ai/DeepSeek-V3.1-Terminus";
+    private String ocrModel = "Qwen/Qwen2.5-VL-32B-Instruct";
     private String systemPrompt = "You are a helpful assistant";
     private int timeoutSeconds = 60;
 
@@ -46,6 +47,14 @@ public class AiProperties {
         this.model = model;
     }
 
+    public String getOcrModel() {
+        return ocrModel;
+    }
+
+    public void setOcrModel(String ocrModel) {
+        this.ocrModel = ocrModel;
+    }
+
     public String getSystemPrompt() {
         return systemPrompt;
     }
@@ -68,6 +77,14 @@ public class AiProperties {
                 && !apiKey.isBlank()
                 && !model.isBlank()
                 && !systemPrompt.isBlank()
+                && timeoutSeconds > 0;
+    }
+
+    public boolean isOcrConfigured() {
+        return enabled
+                && !baseUrl.isBlank()
+                && !apiKey.isBlank()
+                && !ocrModel.isBlank()
                 && timeoutSeconds > 0;
     }
 }

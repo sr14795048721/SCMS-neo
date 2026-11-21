@@ -16,9 +16,12 @@ public record ManagerAttendanceSessionSummaryResponse(
         int checkedOutCount,
         int settledCount,
         Instant startedAt,
+        Instant endsAt,
         Instant endedAt,
         Instant settledAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Long activityId,
+        String activityTitle
 ) {
 }

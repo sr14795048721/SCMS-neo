@@ -314,6 +314,18 @@ export function StudentActivitiesPage() {
                       </div>
                     </dl>
                     <div className={styles.actionRow}>
+                      {activity.openAttendanceShareToken ? (
+                        <button
+                          type="button"
+                          className={styles.primaryButton}
+                          onClick={() => {
+                            router.push(`/attendance/sign/${activity.openAttendanceShareToken}`);
+                          }}
+                        >
+                          <i className="fas fa-clipboard-check" />
+                          {t("list.checkInAction")}
+                        </button>
+                      ) : null}
                       {canManageActivities ? (
                         <button
                           type="button"

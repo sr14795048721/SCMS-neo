@@ -15,17 +15,21 @@ import {
   fetchManagerClubJoinRequestsRequest,
   fetchManagerClubMembersRequest,
   removeManagerClubMemberRequest,
-  rejectManagerClubJoinRequest
+  rejectManagerClubJoinRequest,
+  updateManagerClubMemberLabelRequest
 } from "../../lib/manager/clubClient";
 import {
   createManagerScoreRecordRequest,
+  createManagerScoreRuleRequest,
   deleteManagerScoreRecordRequest,
+  deleteManagerScoreRuleRequest,
   fetchManagerScoreRankingsRequest,
   fetchManagerScoreRecordsRequest,
-  fetchManagerScoreRulesRequest
+  fetchManagerScoreRulesRequest,
+  updateManagerScoreRuleRequest
 } from "../../lib/manager/scoreClient";
-import { ManagerClubDetail, ManagerClubJoinRequest, ManagerClubMember } from "../../lib/manager/clubTypes";
-import { ManagerScoreRanking, ManagerScoreRecord, ManagerScoreRule } from "../../lib/manager/scoreTypes";
+import { ClubMemberLabel, ManagerClubDetail, ManagerClubJoinRequest, ManagerClubMember } from "../../lib/manager/clubTypes";
+import { ManagerScoreRanking, ManagerScoreRecord, ManagerScoreRule, ManagerScoreRuleMutationPayload } from "../../lib/manager/scoreTypes";
 import { useManagerPortalState } from "../../lib/manager/useManagerPortalState";
 import { PRIMARY_APP_CLUB_NAME } from "../../lib/club/appIdentity";
 import shellStyles from "../../styles/teacherShell.module.css";
@@ -99,8 +103,16 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
   const [selectedRuleId, setSelectedRuleId] = useState("");
   const [scoreReason, setScoreReason] = useState("");
   const [scoreSubmitting, setScoreSubmitting] = useState(false);
+  const [ruleEditorOpen, setRuleEditorOpen] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+  const [ruleName, setRuleName] = useState("");
+  const [ruleScoreDelta, setRuleScoreDelta] = useState("");
+  const [ruleStatus, setRuleStatus] = useState("ACTIVE");
+  const [ruleSubmitting, setRuleSubmitting] = useState(false);
+  const [pendingRuleActionId, setPendingRuleActionId] = useState<number | null>(null);
   const [pendingRequestActionId, setPendingRequestActionId] = useState<number | null>(null);
   const [revokingRecordId, setRevokingRecordId] = useState<number | null>(null);
+  const [savingLabelUserId, setSavingLabelUserId] = useState<number | null>(null);
   const currentUserId = portal.managerInfo?.userId ?? 0;
 
   useEffect(() => {
@@ -397,6 +409,145 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
               </div>
             </div>
           </article>
+
+          <article className={styles.panel}>
+            <div className={styles.panelHead}>
+              <div>
+                <h3 className={styles.panelTitle}>
+                  <i className="fas fa-list-check" />
+                  {t("workspace.scoreRules.title")}
+                </h3>
+                <p className={styles.panelHint}>{t("workspace.scoreRules.description")}</p>
+              </div>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={() => (ruleEditorOpen ? resetRuleEditor() : openRuleEditor(null))}
+                >
+                  <i className={ruleEditorOpen ? "fas fa-xmark" : "fas fa-plus"} />
+                  {ruleEditorOpen ? t("common.cancel") : t("workspace.scoreRules.create")}
+                </button>
+              </div>
+            </div>
+
+            {ruleEditorOpen ? (
+              <div className={styles.formGrid}>
+                <div className={styles.field}>
+                  <label htmlFor="rule-name">{t("workspace.scoreRules.fields.name")}</label>
+                  <input
+                    id="rule-name"
+                    value={ruleName}
+                    placeholder={t("workspace.scoreRules.fields.namePlaceholder")}
+                    onChange={(event) => setRuleName(event.target.value)}
+                  />
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="rule-delta">{t("workspace.scoreRules.fields.scoreDelta")}</label>
+                  <input
+                    id="rule-delta"
+                    type="number"
+                    value={ruleScoreDelta}
+                    onChange={(event) => setRuleScoreDelta(event.target.value)}
+                  />
+                </div>
+                {editingRuleId ? (
+                  <div className={styles.field}>
+                    <label htmlFor="rule-status">{t("workspace.scoreRules.fields.status")}</label>
+                    <select
+                      id="rule-status"
+                      value={ruleStatus}
+                      onChange={(event) => setRuleStatus(event.target.value)}
+                    >
+                      <option value="ACTIVE">{t("workspace.scoreRules.status.ACTIVE")}</option>
+                      <option value="INACTIVE">{t("workspace.scoreRules.status.INACTIVE")}</option>
+                    </select>
+                  </div>
+                ) : null}
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.primaryButton}
+                    disabled={ruleSubmitting || !ruleName.trim()}
+                    onClick={() => {
+                      void handleRuleSubmit();
+                    }}
+                  >
+                    <i className="fas fa-floppy-disk" />
+                    {ruleSubmitting ? t("workspace.scoreRules.saving") : t("workspace.scoreRules.save")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {rules.length ? (
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>{t("workspace.scoreRules.columns.name")}</th>
+                      <th>{t("workspace.scoreRules.columns.delta")}</th>
+                      <th>{t("workspace.scoreRules.columns.status")}</th>
+                      <th>{t("workspace.scoreRules.columns.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rules.map((rule) => (
+                      <tr key={rule.id}>
+                        <td>
+                          <strong>{rule.name}</strong>
+                        </td>
+                        <td>{rule.scoreDelta > 0 ? `+${rule.scoreDelta}` : rule.scoreDelta}</td>
+                        <td>
+                          <span className={rule.status === "ACTIVE" ? styles.statusApproved : styles.statusNeutral}>
+                            {rule.status === "ACTIVE"
+                              ? t("workspace.scoreRules.status.ACTIVE")
+                              : t("workspace.scoreRules.status.INACTIVE")}
+                          </span>
+                        </td>
+                        <td className={styles.actionCell}>
+                          <button
+                            type="button"
+                            className={styles.secondaryButton}
+                            disabled={pendingRuleActionId === rule.id}
+                            onClick={() => openRuleEditor(rule)}
+                          >
+                            {t("workspace.scoreRules.actions.edit")}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.secondaryButton}
+                            disabled={pendingRuleActionId === rule.id}
+                            onClick={() => {
+                              void handleRuleStatusToggle(rule);
+                            }}
+                          >
+                            {rule.status === "ACTIVE"
+                              ? t("workspace.scoreRules.actions.disable")
+                              : t("workspace.scoreRules.actions.enable")}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.dangerButton}
+                            disabled={pendingRuleActionId === rule.id}
+                            onClick={() => {
+                              void handleRuleDelete(rule);
+                            }}
+                          >
+                            {t("workspace.scoreRules.actions.delete")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className={styles.emptyPanel}>
+                <p>{t("workspace.scoreRules.empty")}</p>
+              </div>
+            )}
+          </article>
         </section>
 
         <section className={styles.dualGrid}>
@@ -417,6 +568,7 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
                 <table className={`${styles.table} ${styles.memberTable}`}>
                   <colgroup>
                     <col className={styles.memberTableStudentCol} />
+                    <col className={styles.memberTableLabelCol} />
                     <col className={styles.memberTableDutyCol} />
                     <col className={styles.memberTableClassCol} />
                     <col className={styles.memberTableActionCol} />
@@ -424,6 +576,7 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
                   <thead>
                     <tr>
                       <th className={styles.memberTableHeadCell}>{t("workspace.members.columns.student")}</th>
+                      <th className={styles.memberTableHeadCell}>{t("workspace.members.columns.label")}</th>
                       <th className={styles.memberTableHeadCell}>{t("workspace.members.columns.role")}</th>
                       <th className={styles.memberTableHeadCell}>{t("workspace.members.columns.className")}</th>
                       <th className={`${styles.memberTableHeadCell} ${styles.memberTableActionHead}`}>
@@ -436,6 +589,19 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
                       <tr key={member.userId}>
                         <td className={styles.memberTableCell}>
                           <strong>{member.displayName || t("common.nameFallback")}</strong>
+                        </td>
+                        <td className={styles.memberTableCell}>
+                          <select
+                            className={styles.labelSelect}
+                            value={member.memberLabel || "FORMAL"}
+                            disabled={savingLabelUserId === member.userId}
+                            onChange={(event) => {
+                              void handleMemberLabelChange(member, event.target.value);
+                            }}
+                          >
+                            <option value="FORMAL">{t("workspace.members.labels.FORMAL")}</option>
+                            <option value="AUDITOR">{t("workspace.members.labels.AUDITOR")}</option>
+                          </select>
                         </td>
                         <td className={styles.memberTableCell}>
                           <span className={styles.statusNeutral}>{member.dutyName || t("positions.noAssignedDuty")}</span>
@@ -777,6 +943,155 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
     }
   }
 
+  function resetRuleEditor() {
+    setRuleEditorOpen(false);
+    setEditingRuleId(null);
+    setRuleName("");
+    setRuleScoreDelta("");
+    setRuleStatus("ACTIVE");
+  }
+
+  function openRuleEditor(rule: ManagerScoreRule | null) {
+    setRuleEditorOpen(true);
+    if (rule) {
+      setEditingRuleId(rule.id);
+      setRuleName(rule.name);
+      setRuleScoreDelta(String(rule.scoreDelta));
+      setRuleStatus(rule.status);
+    } else {
+      setEditingRuleId(null);
+      setRuleName("");
+      setRuleScoreDelta("");
+      setRuleStatus("ACTIVE");
+    }
+  }
+
+  async function handleRuleSubmit() {
+    if (ruleSubmitting || !ruleName.trim()) {
+      return;
+    }
+
+    const delta = Number(ruleScoreDelta);
+    if (!Number.isFinite(delta) || delta === 0) {
+      notify.error(t("workspace.scoreRules.invalidDelta"));
+      return;
+    }
+
+    const payload: ManagerScoreRuleMutationPayload = {
+      name: ruleName.trim(),
+      scoreDelta: Math.trunc(delta),
+      status: editingRuleId ? ruleStatus : "ACTIVE"
+    };
+
+    setRuleSubmitting(true);
+    try {
+      const response = editingRuleId
+        ? await updateManagerScoreRuleRequest(clubId, editingRuleId, payload)
+        : await createManagerScoreRuleRequest(clubId, payload);
+
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.scoreRules.saveFailed"));
+        return;
+      }
+
+      notify.success(editingRuleId ? t("workspace.scoreRules.updated") : t("workspace.scoreRules.created"));
+      resetRuleEditor();
+      void loadAllData(rankingRange);
+    } finally {
+      setRuleSubmitting(false);
+    }
+  }
+
+  async function handleRuleStatusToggle(rule: ManagerScoreRule) {
+    if (pendingRuleActionId) {
+      return;
+    }
+
+    const nextStatus = rule.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    setPendingRuleActionId(rule.id);
+    try {
+      const response = await updateManagerScoreRuleRequest(clubId, rule.id, {
+        name: rule.name,
+        scoreDelta: rule.scoreDelta,
+        status: nextStatus
+      });
+
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.scoreRules.statusFailed"));
+        return;
+      }
+
+      notify.success(t("workspace.scoreRules.statusChanged"));
+      void loadAllData(rankingRange);
+    } finally {
+      setPendingRuleActionId(null);
+    }
+  }
+
+  async function handleRuleDelete(rule: ManagerScoreRule) {
+    if (pendingRuleActionId) {
+      return;
+    }
+
+    const accepted = await confirm.confirm({
+      title: t("workspace.scoreRules.deleteConfirmTitle"),
+      message: t("workspace.scoreRules.deleteConfirmMessage", { name: rule.name }),
+      confirmText: t("workspace.scoreRules.actions.delete"),
+      cancelText: t("common.cancel"),
+      tone: "danger"
+    });
+    if (!accepted) {
+      return;
+    }
+
+    setPendingRuleActionId(rule.id);
+    try {
+      const response = await deleteManagerScoreRuleRequest(clubId, rule.id);
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.scoreRules.deleteFailed"));
+        return;
+      }
+
+      notify.success(t("workspace.scoreRules.deleted"));
+      void loadAllData(rankingRange);
+    } finally {
+      setPendingRuleActionId(null);
+    }
+  }
+
   async function handleRevokeRecord(record: ManagerScoreRecord) {
     if (revokingRecordId) {
       return;
@@ -820,6 +1135,41 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
       void loadRankings(rankingRange);
     } finally {
       setRevokingRecordId(null);
+    }
+  }
+
+  async function handleMemberLabelChange(member: ManagerClubMember, label: string) {
+    if ((member.memberLabel || "FORMAL") === label || savingLabelUserId !== null) {
+      return;
+    }
+
+    setSavingLabelUserId(member.userId);
+    try {
+      const response = await updateManagerClubMemberLabelRequest(clubId, member.userId, {
+        label: label as ClubMemberLabel
+      });
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.members.labelUpdateFailed"));
+        return;
+      }
+
+      setMembers((prev) =>
+        prev.map((item) => (item.userId === member.userId ? { ...item, memberLabel: label } : item))
+      );
+      notify.success(t("workspace.members.labelUpdated"));
+    } finally {
+      setSavingLabelUserId(null);
     }
   }
 

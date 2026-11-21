@@ -148,6 +148,21 @@ export async function fetchStudentCadreClubMembersRequest(clubId: number) {
   });
 }
 
+export async function updateStudentCadreClubMemberLabelRequest(
+  clubId: number,
+  studentUserId: number,
+  label: string
+) {
+  return authorizedFetch(`/api/student/clubs/${clubId}/cadre/members/${studentUserId}/label`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ label }),
+    cache: "no-store"
+  });
+}
+
 export async function fetchStudentScoreSummaryRequest() {
   return authorizedFetch("/api/student/score-summary", {
     method: "GET",

@@ -8,11 +8,18 @@ import { useT } from "../../lib/i18n/useT";
 import { useNotify } from "../../lib/notify/useNotify";
 import {
   fetchStudentCadreClubDetailRequest,
-  fetchStudentCadreClubMembersRequest
+  fetchStudentCadreClubMembersRequest,
+  updateStudentCadreClubMemberLabelRequest
 } from "../../lib/student/client";
 import { useStudentPortalState } from "../../lib/student/useStudentPortalState";
 import { paginateItems } from "../../lib/pagination";
 import { ManagerClubMember } from "../../lib/manager/clubTypes";
+import {
+  CadreAttendancePanel,
+  CadreJoinApprovalPanel,
+  CadreMemberOption,
+  CadreScorePanel
+} from "./CadreManagementPanels";
 import shellStyles from "../../styles/teacherShell.module.css";
 import styles from "../../styles/teacherClubs.module.css";
 
@@ -56,12 +63,31 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
   const [membersVisible, setMembersVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [memberPage, setMemberPage] = useState(1);
+  const [savingLabelUserId, setSavingLabelUserId] = useState<number | null>(null);
   const pagedMembers = useMemo(() => paginateItems(members, memberPage, 8), [memberPage, members]);
   const dutyPermissions = detail?.permissions || [];
+  const canApproveJoinRequests = dutyPermissions.includes("JOIN_APPROVAL");
+  const canManageScore = dutyPermissions.includes("SCORE_MANAGEMENT");
+  const canManageAttendance = dutyPermissions.includes("ATTENDANCE_MANAGEMENT");
+  const canManageMemberLabels = canApproveJoinRequests;
+  const memberOptions: CadreMemberOption[] = useMemo(
+    () =>
+      members.map((member) => ({
+        studentUserId: member.userId,
+        displayName: member.displayName || member.username || "",
+        grade: member.grade || "",
+        className: member.className || ""
+      })),
+    [members]
+  );
   const featureEntries = useMemo(
     () =>
       dutyPermissions.map((permission) => {
-        const available = permission === "SCORE_MANAGEMENT" || permission === "ACTIVITY_MANAGEMENT";
+        const available =
+          permission === "SCORE_MANAGEMENT" ||
+          permission === "ACTIVITY_MANAGEMENT" ||
+          permission === "ATTENDANCE_MANAGEMENT" ||
+          permission === "JOIN_APPROVAL";
         const iconClass =
           permission === "SCORE_MANAGEMENT"
             ? "fas fa-medal"
@@ -69,13 +95,12 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
               ? "fas fa-calendar-check"
               : permission === "JOIN_APPROVAL"
                 ? "fas fa-user-check"
-                : "fas fa-newspaper";
-        const actionLabel =
-          permission === "SCORE_MANAGEMENT"
-            ? t("workspace.entries.SCORE_MANAGEMENT.action")
-            : permission === "ACTIVITY_MANAGEMENT"
-              ? t("workspace.entries.ACTIVITY_MANAGEMENT.action")
-              : t("workspace.entries.pendingAction");
+                : permission === "ATTENDANCE_MANAGEMENT"
+                  ? "fas fa-clipboard-check"
+                  : "fas fa-newspaper";
+        const actionLabel = available
+          ? t(`workspace.entries.${permission}.action`)
+          : t("workspace.entries.pendingAction");
         return {
           permission,
           available,
@@ -271,6 +296,7 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
                   <thead>
                     <tr>
                       <th>{t("table.student")}</th>
+                      <th>{t("table.label")}</th>
                       <th>{t("table.duty")}</th>
                       <th>{t("table.permissions")}</th>
                     </tr>
@@ -280,6 +306,25 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
                       <tr key={member.userId}>
                         <td>
                           <strong>{member.displayName || t("common.nameFallback")}</strong>
+                        </td>
+                        <td>
+                          {canManageMemberLabels ? (
+                            <select
+                              className={styles.labelSelect}
+                              value={member.memberLabel || "FORMAL"}
+                              disabled={savingLabelUserId === member.userId}
+                              onChange={(event) => {
+                                void handleMemberLabelChange(member, event.target.value);
+                              }}
+                            >
+                              <option value="FORMAL">{t("labels.FORMAL")}</option>
+                              <option value="AUDITOR">{t("labels.AUDITOR")}</option>
+                            </select>
+                          ) : (
+                            <span className={styles.statusNeutral}>
+                              {t(`labels.${member.memberLabel || "FORMAL"}`)}
+                            </span>
+                          )}
                         </td>
                         <td>{member.dutyName || t("workspace.noDuty")}</td>
                         <td>
@@ -317,6 +362,10 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
             </div>
           )}
         </section>
+
+        {canApproveJoinRequests ? <CadreJoinApprovalPanel clubId={clubId} /> : null}
+        {canManageScore ? <CadreScorePanel clubId={clubId} members={memberOptions} /> : null}
+        {canManageAttendance ? <CadreAttendancePanel clubId={clubId} /> : null}
       </section>
     </PortalShell>
   );
@@ -343,7 +392,7 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
       }
 
       const nextDetail = detailResult.data;
-      const canViewMembers = nextDetail.permissions.includes("SCORE_MANAGEMENT");
+      const canViewMembers = nextDetail.permissions.includes("SCORE_MANAGEMENT") || nextDetail.permissions.includes("JOIN_APPROVAL");
       setDetail(nextDetail);
       setMembersVisible(canViewMembers);
 
@@ -376,15 +425,56 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
     }
   }
 
+  async function handleMemberLabelChange(member: ManagerClubMember, label: string) {
+    if ((member.memberLabel || "FORMAL") === label || savingLabelUserId !== null) {
+      return;
+    }
+
+    setSavingLabelUserId(member.userId);
+    try {
+      const response = await updateStudentCadreClubMemberLabelRequest(clubId, member.userId, label);
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("messages.labelUpdateFailed"));
+        return;
+      }
+
+      setMembers((prev) =>
+        prev.map((item) => (item.userId === member.userId ? { ...item, memberLabel: label } : item))
+      );
+      notify.success(t("messages.labelUpdated"));
+    } finally {
+      setSavingLabelUserId(null);
+    }
+  }
+
   async function handleFeatureEntry(permission: string) {
-    if (permission === "SCORE_MANAGEMENT") {
-      document.getElementById("members-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sectionId =
+      permission === "SCORE_MANAGEMENT"
+        ? "cadre-score-section"
+        : permission === "JOIN_APPROVAL"
+          ? "cadre-join-section"
+          : permission === "ATTENDANCE_MANAGEMENT"
+            ? "cadre-attendance-section"
+            : null;
+
+    if (sectionId) {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
     if (permission === "ACTIVITY_MANAGEMENT") {
       router.push("/student/activities", { scroll: true });
-      return;
     }
   }
 }

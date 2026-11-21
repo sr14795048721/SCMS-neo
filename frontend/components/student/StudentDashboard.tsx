@@ -13,6 +13,7 @@ import {
   markNotificationReadRequest
 } from "../../lib/notifications/client";
 import { NotificationItem, NotificationSummary } from "../../lib/notifications/types";
+import { portalPagePath } from "../../lib/portal/sso";
 import {
   cancelActivityRegistrationRequest,
   createStudentClubJoinRequestRequest,
@@ -382,6 +383,27 @@ export function StudentDashboard() {
 
       <section className={styles.layout}>
         <div className={styles.mainColumn}>
+          <article className={styles.card}>
+            <div className={styles.sectionHead}>
+              <h2 className={styles.sectionTitle}>
+                <i className="fas fa-graduation-cap" />
+                {t("sections.course.title")}
+              </h2>
+              <span className={styles.sectionTag}>{t("sections.course.tag")}</span>
+            </div>
+            <p>{t("sections.course.description")}</p>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => {
+                router.push(portalPagePath("course"));
+              }}
+            >
+              <i className="fas fa-arrow-up-right-from-square" />
+              {t("sections.course.action")}
+            </button>
+          </article>
+
           <article className={styles.card}>
             <div className={styles.sectionHead}>
               <h2 className={styles.sectionTitle}>

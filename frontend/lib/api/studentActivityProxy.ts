@@ -26,6 +26,7 @@ type BackendActivity = {
   status?: string;
   createdBy?: number;
   createdAt?: string | null;
+  openAttendanceShareToken?: string | null;
 };
 
 const NO_STORE_HEADERS = {
@@ -46,7 +47,8 @@ function normalizeActivity(item?: BackendActivity | null) {
     capacity: Number(item?.capacity || 0),
     status: String(item?.status || ""),
     createdBy: Number(item?.createdBy || 0),
-    createdAt: item?.createdAt ? String(item.createdAt) : null
+    createdAt: item?.createdAt ? String(item.createdAt) : null,
+    openAttendanceShareToken: item?.openAttendanceShareToken ? String(item.openAttendanceShareToken) : null
   };
 }
 

@@ -321,7 +321,18 @@ export default function LoginPage() {
 
       notify.success(t("login.success"));
       const role = extractRoleFromAccessToken(result.data.accessToken);
-      window.location.href = resolveRoleRedirect(role);
+      // Returning from a subsystem deep link: resume the bridge instead of the
+      // role dashboard. /scms must match basePath in next.config.mjs.
+      let resumePath: string | null = null;
+      try {
+        resumePath = window.sessionStorage.getItem("scms.sso.resume");
+        if (resumePath) {
+          window.sessionStorage.removeItem("scms.sso.resume");
+        }
+      } catch {
+        resumePath = null;
+      }
+      window.location.href = resumePath ? `/scms${resumePath}` : `/scms${resolveRoleRedirect(role)}`;
     } catch {
       notify.error(t("errors.authServiceUnavailable"));
     } finally {

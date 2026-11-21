@@ -30,6 +30,9 @@ public class AttendanceSessionEntity {
     @Column(name = "score_rule_id", nullable = false)
     private Long scoreRuleId;
 
+    @Column(name = "activity_id")
+    private Long activityId;
+
     @Column(name = "created_by", nullable = false)
     private Long createdBy;
 
@@ -42,6 +45,9 @@ public class AttendanceSessionEntity {
 
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
+
+    @Column(name = "ends_at")
+    private Instant endsAt;
 
     @Column(name = "ended_at")
     private Instant endedAt;
@@ -98,6 +104,14 @@ public class AttendanceSessionEntity {
         this.scoreRuleId = scoreRuleId;
     }
 
+    public Long getActivityId() {
+        return activityId;
+    }
+
+    public void setActivityId(Long activityId) {
+        this.activityId = activityId;
+    }
+
     public Long getCreatedBy() {
         return createdBy;
     }
@@ -128,6 +142,14 @@ public class AttendanceSessionEntity {
 
     public void setStartedAt(Instant startedAt) {
         this.startedAt = startedAt;
+    }
+
+    public Instant getEndsAt() {
+        return endsAt;
+    }
+
+    public void setEndsAt(Instant endsAt) {
+        this.endsAt = endsAt;
     }
 
     public Instant getEndedAt() {

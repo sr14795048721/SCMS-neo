@@ -1,5 +1,6 @@
 package com.scms.core.club.controller;
 
+import com.scms.core.club.dto.ClubMemberLabelUpdateRequest;
 import com.scms.core.club.dto.ManagerClubDetailResponse;
 import com.scms.core.club.dto.ManagerClubJoinRequestResponse;
 import com.scms.core.club.dto.ManagerClubMemberResponse;
@@ -103,6 +104,14 @@ public class ManagerClubController {
                                               @PathVariable("studentUserId") Long studentUserId,
                                               @Valid @RequestBody ClubMemberDutyUpdateRequest request) {
         clubDutyManagementService.assignMemberDutyAsManager(clubId, studentUserId, request.dutyId());
+        return responseFactory.success(null);
+    }
+
+    @PatchMapping("/{clubId}/members/{studentUserId}/label")
+    public ApiResponse<Void> updateMemberLabel(@PathVariable("clubId") Long clubId,
+                                               @PathVariable("studentUserId") Long studentUserId,
+                                               @Valid @RequestBody ClubMemberLabelUpdateRequest request) {
+        managerClubService.updateMemberLabel(clubId, studentUserId, request);
         return responseFactory.success(null);
     }
 

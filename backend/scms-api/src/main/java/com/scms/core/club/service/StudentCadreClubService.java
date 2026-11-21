@@ -7,13 +7,25 @@ import com.scms.core.club.domain.ClubEntity;
 import com.scms.core.club.domain.ClubJoinRequestStatus;
 import com.scms.core.club.domain.ClubMemberRole;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
+import com.scms.core.club.dto.ClubMemberLabelUpdateRequest;
 import com.scms.core.club.dto.ManagerClubMemberResponse;
+import com.scms.core.club.dto.ManagerClubJoinRequestResponse;
 import com.scms.core.club.dto.StudentCadreClubWorkspaceResponse;
 import com.scms.core.club.repository.ClubJoinRequestRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
+import com.scms.core.score.dto.ClubScoreBatchApplyRequest;
+import com.scms.core.score.dto.ClubScoreBatchApplyResponse;
+import com.scms.core.score.dto.ClubScoreBatchOcrResponse;
+import com.scms.core.score.dto.ClubScoreRankingResponse;
+import com.scms.core.score.dto.ClubScoreRecordMutationRequest;
+import com.scms.core.score.dto.ClubScoreRecordResponse;
+import com.scms.core.score.dto.ClubScoreRuleMutationRequest;
+import com.scms.core.score.dto.ScoreRuleResponse;
+import com.scms.core.score.service.ClubScoreBatchService;
+import com.scms.core.score.service.ScoreService;
 import com.scms.core.student.domain.StudentInfoEntity;
 import com.scms.core.student.repository.StudentInfoRepository;
 import com.scms.core.user.domain.UserEntity;
@@ -21,6 +33,7 @@ import com.scms.core.user.domain.UserRole;
 import com.scms.core.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Comparator;
 import java.util.List;
@@ -39,6 +52,9 @@ public class StudentCadreClubService {
     private final StudentInfoRepository studentInfoRepository;
     private final ClubDutyAccessService clubDutyAccessService;
     private final ClubDutySupport clubDutySupport;
+    private final ManagerClubService managerClubService;
+    private final ScoreService scoreService;
+    private final ClubScoreBatchService clubScoreBatchService;
 
     public StudentCadreClubService(ClubRepository clubRepository,
                                    ClubStudentMemberRepository clubStudentMemberRepository,
@@ -47,7 +63,10 @@ public class StudentCadreClubService {
                                    UserRepository userRepository,
                                    StudentInfoRepository studentInfoRepository,
                                    ClubDutyAccessService clubDutyAccessService,
-                                   ClubDutySupport clubDutySupport) {
+                                   ClubDutySupport clubDutySupport,
+                                   ManagerClubService managerClubService,
+                                   ScoreService scoreService,
+                                   ClubScoreBatchService clubScoreBatchService) {
         this.clubRepository = clubRepository;
         this.clubStudentMemberRepository = clubStudentMemberRepository;
         this.clubJoinRequestRepository = clubJoinRequestRepository;
@@ -56,6 +75,9 @@ public class StudentCadreClubService {
         this.studentInfoRepository = studentInfoRepository;
         this.clubDutyAccessService = clubDutyAccessService;
         this.clubDutySupport = clubDutySupport;
+        this.managerClubService = managerClubService;
+        this.scoreService = scoreService;
+        this.clubScoreBatchService = clubScoreBatchService;
     }
 
     @Transactional(readOnly = true)
@@ -118,6 +140,7 @@ public class StudentCadreClubService {
                             info == null ? "" : defaultString(info.getGrade()),
                             info == null ? "" : defaultString(info.getClassName()),
                             member.getRole() == null ? ClubMemberRole.MEMBER.name() : member.getRole().name(),
+                            member.getMemberLabel() == null ? "FORMAL" : member.getMemberLabel().name(),
                             duty == null ? null : duty.getId(),
                             duty == null ? "" : duty.getName(),
                             clubDutySupport.toPermissionValues(duty),
@@ -125,6 +148,83 @@ public class StudentCadreClubService {
                     );
                 })
                 .toList();
+    }
+
+    @Transactional
+    public void updateMemberLabel(Long clubId, Long studentUserId, ClubMemberLabelUpdateRequest request) {
+        clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.JOIN_APPROVAL);
+        ClubStudentMemberEntity member = clubStudentMemberRepository.findByClubIdAndStudentUserId(clubId, studentUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club member not found"));
+        member.setMemberLabel(request.label());
+        clubStudentMemberRepository.save(member);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ManagerClubJoinRequestResponse> listJoinRequests(Long clubId) {
+        return managerClubService.listJoinRequestsAsCadre(clubId);
+    }
+
+    @Transactional
+    public ManagerClubJoinRequestResponse approveJoinRequest(Long clubId, Long requestId) {
+        return managerClubService.approveJoinRequestAsCadre(clubId, requestId);
+    }
+
+    @Transactional
+    public ManagerClubJoinRequestResponse rejectJoinRequest(Long clubId, Long requestId) {
+        return managerClubService.rejectJoinRequestAsCadre(clubId, requestId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScoreRuleResponse> listManagedRules(Long clubId) {
+        return scoreService.listClubManagedRules(clubId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScoreRuleResponse> listSelectableRules(Long clubId) {
+        return scoreService.listClubRules(clubId);
+    }
+
+    @Transactional
+    public ScoreRuleResponse createRule(Long clubId, ClubScoreRuleMutationRequest request) {
+        return scoreService.createClubRule(clubId, request);
+    }
+
+    @Transactional
+    public ScoreRuleResponse updateRule(Long clubId, Long ruleId, ClubScoreRuleMutationRequest request) {
+        return scoreService.updateClubRule(clubId, ruleId, request);
+    }
+
+    @Transactional
+    public void deleteRule(Long clubId, Long ruleId) {
+        scoreService.deleteClubRule(clubId, ruleId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClubScoreRecordResponse> listScoreRecords(Long clubId) {
+        return scoreService.listClubScores(clubId);
+    }
+
+    @Transactional
+    public ClubScoreRecordResponse addScoreRecord(Long clubId, ClubScoreRecordMutationRequest request) {
+        return scoreService.addClubScore(clubId, request);
+    }
+
+    @Transactional
+    public void deleteScoreRecord(Long clubId, Long recordId) {
+        scoreService.deleteClubScoreRecord(clubId, recordId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClubScoreRankingResponse> listScoreRankings(Long clubId, String range) {
+        return scoreService.getClubRankingsForManager(clubId, range);
+    }
+
+    public ClubScoreBatchOcrResponse recognizeScoreBatch(Long clubId, MultipartFile file) {
+        return clubScoreBatchService.recognize(clubId, file);
+    }
+
+    public ClubScoreBatchApplyResponse applyScoreBatch(Long clubId, ClubScoreBatchApplyRequest request) {
+        return clubScoreBatchService.apply(clubId, request);
     }
 
     private ClubStudentMemberEntity requireDutyWorkspaceAccess(Long clubId) {

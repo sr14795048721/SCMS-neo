@@ -9,9 +9,12 @@ import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
 import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.club.service.ClubDutySupport;
+import com.scms.core.club.service.ManagerClubService;
 import com.scms.core.club.service.StudentCadreClubService;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
+import com.scms.core.score.service.ClubScoreBatchService;
+import com.scms.core.score.service.ScoreService;
 import com.scms.core.student.repository.StudentInfoRepository;
 import com.scms.core.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +39,9 @@ class StudentCadreClubServiceTest {
     private StudentInfoRepository studentInfoRepository;
     private ClubDutyAccessService clubDutyAccessService;
     private ClubDutySupport clubDutySupport;
+    private ManagerClubService managerClubService;
+    private ScoreService scoreService;
+    private ClubScoreBatchService clubScoreBatchService;
     private StudentCadreClubService studentCadreClubService;
 
     @BeforeEach
@@ -48,6 +54,9 @@ class StudentCadreClubServiceTest {
         studentInfoRepository = mock(StudentInfoRepository.class);
         clubDutyAccessService = mock(ClubDutyAccessService.class);
         clubDutySupport = mock(ClubDutySupport.class);
+        managerClubService = mock(ManagerClubService.class);
+        scoreService = mock(ScoreService.class);
+        clubScoreBatchService = mock(ClubScoreBatchService.class);
 
         studentCadreClubService = new StudentCadreClubService(
                 clubRepository,
@@ -57,7 +66,10 @@ class StudentCadreClubServiceTest {
                 userRepository,
                 studentInfoRepository,
                 clubDutyAccessService,
-                clubDutySupport
+                clubDutySupport,
+                managerClubService,
+                scoreService,
+                clubScoreBatchService
         );
     }
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createForwardHeaders, fetchWithCoreFallback, parseJsonSafely } from "./backend";
+import { createForwardHeaders, createProxyHeaders, fetchWithCoreFallback, parseJsonSafely } from "./backend";
 
 type FailureConfig = {
   failureCode: string;
@@ -39,6 +39,7 @@ type BackendClubMember = {
   grade?: string;
   className?: string;
   role?: string;
+  memberLabel?: string;
   dutyId?: number | null;
   dutyName?: string;
   dutyPermissions?: string[];
@@ -79,6 +80,7 @@ function normalizeClubMember(item?: BackendClubMember | null) {
     grade: String(item?.grade || ""),
     className: String(item?.className || ""),
     role: String(item?.role || ""),
+    memberLabel: String(item?.memberLabel || "FORMAL"),
     dutyId: item?.dutyId == null ? null : Number(item.dutyId),
     dutyName: String(item?.dutyName || ""),
     dutyPermissions: Array.isArray(item?.dutyPermissions) ? item.dutyPermissions.map((permission) => String(permission || "")) : [],
@@ -129,6 +131,63 @@ export async function proxyStudentCadreClubMembers(request: Request, clubId: str
       },
       { headers: NO_STORE_HEADERS }
     );
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyStudentCadreRequest(
+  request: Request,
+  backendPath: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+  const body = method === "GET" || method === "DELETE" ? undefined : await request.text();
+
+  try {
+    const response = await fetchWithCoreFallback(backendPath, {
+      method,
+      headers: createForwardHeaders("application/json", authorization),
+      body,
+      cache: "no-store"
+    });
+    const data = await parseJsonSafely<BackendResponse<unknown>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json({ success: true, data: data?.data ?? null }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyStudentCadreUpload(
+  request: Request,
+  backendPath: string,
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+  const contentType = request.headers.get("content-type");
+  const body = await request.arrayBuffer();
+
+  try {
+    const response = await fetchWithCoreFallback(backendPath, {
+      method: "POST",
+      headers: createProxyHeaders(authorization, contentType),
+      body,
+      cache: "no-store",
+      duplex: "half"
+    } as RequestInit & { duplex: "half" });
+    const data = await parseJsonSafely<BackendResponse<unknown>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json({ success: true, data: data?.data ?? null }, { headers: NO_STORE_HEADERS });
   } catch {
     return createUnavailableResponse(failure);
   }

@@ -47,6 +47,7 @@ type BackendClubMember = {
   grade?: string;
   className?: string;
   role?: string;
+  memberLabel?: string;
   dutyId?: number | null;
   dutyName?: string;
   dutyPermissions?: string[];
@@ -123,6 +124,7 @@ function normalizeClubMember(item?: BackendClubMember | null) {
     grade: String(item?.grade || ""),
     className: String(item?.className || ""),
     role: String(item?.role || ""),
+    memberLabel: String(item?.memberLabel || "FORMAL"),
     dutyId: item?.dutyId == null ? null : Number(item.dutyId),
     dutyName: String(item?.dutyName || ""),
     dutyPermissions: Array.isArray(item?.dutyPermissions) ? item.dutyPermissions.map((permission) => String(permission || "")) : [],
@@ -351,6 +353,34 @@ export async function proxyManagerClubMemberDuty(
 
   try {
     const response = await fetchWithCoreFallback(`/api/v1/managers/me/clubs/${clubId}/members/${studentUserId}/duty`, {
+      method: "PATCH",
+      headers: createForwardHeaders("application/json", authorization),
+      body,
+      cache: "no-store"
+    });
+    const data = await parseJsonSafely<BackendResponse<null>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyManagerClubMemberLabel(
+  request: Request,
+  clubId: string,
+  studentUserId: string,
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+  const body = await request.text();
+
+  try {
+    const response = await fetchWithCoreFallback(`/api/v1/managers/me/clubs/${clubId}/members/${studentUserId}/label`, {
       method: "PATCH",
       headers: createForwardHeaders("application/json", authorization),
       body,

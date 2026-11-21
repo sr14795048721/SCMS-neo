@@ -23,12 +23,12 @@ const NO_STORE_HEADERS = {
 export async function proxyManagerScoreRequest(
   request: Request,
   path: string,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   failure: FailureConfig
 ) {
   const authorization = request.headers.get("authorization");
   const sourceUrl = new URL(request.url);
-  const body = method === "POST" ? await request.text() : undefined;
+  const body = method === "POST" || method === "PATCH" ? await request.text() : undefined;
   const targetPath = method === "GET" && sourceUrl.search ? `${path}${sourceUrl.search}` : path;
 
   try {

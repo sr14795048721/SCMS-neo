@@ -1,0 +1,38 @@
+# =============================================================================
+# 物资管理系统 · systemd 单元
+# 安装：
+#   cp deploy/compat/item-admin.service /etc/systemd/system/item-admin.service
+#   systemctl daemon-reload && systemctl enable --now item-admin
+# 说明：服务器 Java 未进 PATH，这里使用宝塔自带的 JDK 17 绝对路径。
+# =============================================================================
+
+[Unit]
+Description=Item Admin (SCMS material system, standalone H2)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/www/wwwroot/wz.jfxt123.xyz
+
+Environment=SERVER_PORT=18081
+Environment=APP_DATA_DIR=/www/wwwroot/wz.jfxt123.xyz/data
+Environment=APP_MATERIAL_IMAGE_REQUIRED=true
+# 必须与 SCMS 后端、修远云课配置相同的 SSO 密钥
+Environment=PORTAL_SSO_SECRET=请替换为与 SCMS 相同的密钥
+
+# 低配服务器：固定小堆 + SerialGC，避免与 SCMS/云课争内存
+ExecStart=/www/server/java/jdk-17.0.8/bin/java \
+    -Xms64m -Xmx192m -XX:MaxMetaspaceSize=96m -XX:+UseSerialGC \
+    -Dfile.encoding=UTF-8 \
+    -jar /www/wwwroot/wz.jfxt123.xyz/item-admin-server.jar \
+    --spring.profiles.active=standalone
+
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=143
+StandardOutput=append:/www/wwwlogs/wz.jfxt123.xyz/item-admin.log
+StandardError=append:/www/wwwlogs/wz.jfxt123.xyz/item-admin.log
+
+[Install]
+WantedBy=multi-user.target

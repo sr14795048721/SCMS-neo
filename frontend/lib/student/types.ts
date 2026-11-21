@@ -45,6 +45,7 @@ export type StudentActivityItem = {
   status: string;
   createdBy: number;
   createdAt: string | null;
+  openAttendanceShareToken?: string | null;
 };
 
 export type StudentActivityMutationPayload = {
