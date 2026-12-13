@@ -9,6 +9,7 @@ import com.scms.core.club.dto.StudentDiscoverClubsResponse;
 import com.scms.core.club.repository.ClubJoinRequestRepository;
 import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.club.service.ClubDutySupport;
 import com.scms.core.club.service.StudentClubDiscoverService;
 import com.scms.core.security.AuthenticatedUser;
@@ -35,6 +36,7 @@ class StudentClubDiscoverServiceTest {
     private ClubJoinRequestRepository clubJoinRequestRepository;
     private CurrentUserProvider currentUserProvider;
     private ClubDutySupport clubDutySupport;
+    private ClubDutyAccessService clubDutyAccessService;
     private StudentClubDiscoverService studentClubDiscoverService;
 
     @BeforeEach
@@ -44,13 +46,15 @@ class StudentClubDiscoverServiceTest {
         clubJoinRequestRepository = mock(ClubJoinRequestRepository.class);
         currentUserProvider = mock(CurrentUserProvider.class);
         clubDutySupport = mock(ClubDutySupport.class);
+        clubDutyAccessService = mock(ClubDutyAccessService.class);
 
         studentClubDiscoverService = new StudentClubDiscoverService(
                 clubRepository,
                 clubStudentMemberRepository,
                 clubJoinRequestRepository,
                 currentUserProvider,
-                clubDutySupport
+                clubDutySupport,
+                clubDutyAccessService
         );
 
         when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(12L, "student", UserRole.STUDENT));

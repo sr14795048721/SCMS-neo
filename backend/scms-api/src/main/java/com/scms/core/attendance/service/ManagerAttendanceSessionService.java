@@ -126,21 +126,120 @@ public class ManagerAttendanceSessionService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "attendance session end time must be in the future");
         }
 
-        AttendanceSessionEntity session = new AttendanceSessionEntity();
-        session.setClubId(club.getId());
-        session.setTitle(request.title().trim());
-        session.setScoreRuleId(scoreRule.getId());
+        Long activityId = null;
         if (request.activityId() != null) {
             ActivityEntity activity = activityRepository.findById(request.activityId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "activity not found"));
             if (!Objects.equals(activity.getClubId(), clubId)) {
                 throw new BusinessException(ErrorCode.FORBIDDEN, "activity does not belong to the club");
             }
-            session.setActivityId(activity.getId());
+            activityId = activity.getId();
         }
-        session.setCreatedBy(operator.userId());
+
+        AttendanceSessionEntity savedSession = createOpenSession(club.getId(), request.title().trim(), scoreRule.getId(), activityId, endsAt, operator.userId());
+
+        auditService.create(
+                "ATTENDANCE_SESSION_CREATED",
+                operator.userId(),
+                "ATTENDANCE_SESSION",
+                String.valueOf(savedSession.getId()),
+                "Attendance activity created for " + club.getName()
+        );
+        return buildDetail(savedSession);
+    }
+
+    /**
+     * 由活动发布流程调用：为「签到活动」自动开启场次，调用方已完成权限校验。
+     */
+    @Transactional
+    public AttendanceSessionEntity openSessionForActivity(Long clubId,
+                                                         Long activityId,
+                                                         String title,
+                                                         Long scoreRuleId,
+                                                         Instant endsAt,
+                                                         Long operatorId) {
+        ClubEntity club = getRequiredClub(clubId);
+        ScoreRuleEntity scoreRule = getValidScoreRuleForClub(clubId, scoreRuleId);
+        Instant now = Instant.now();
+        Instant resolvedEndsAt = endsAt == null ? defaultEndsAt() : endsAt;
+        if (!resolvedEndsAt.isAfter(now)) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "attendance session end time must be in the future");
+        }
+
+        List<AttendanceSessionEntity> existing = attendanceSessionRepository
+                .findAllByActivityIdAndStatus(activityId, AttendanceSessionStatus.OPEN);
+        if (!existing.isEmpty()) {
+            return existing.get(0);
+        }
+
+        AttendanceSessionEntity savedSession = createOpenSession(
+                club.getId(),
+                title == null ? "" : title.trim(),
+                scoreRule.getId(),
+                activityId,
+                resolvedEndsAt,
+                operatorId
+        );
+        auditService.create(
+                "ATTENDANCE_SESSION_CREATED",
+                operatorId,
+                "ATTENDANCE_SESSION",
+                String.valueOf(savedSession.getId()),
+                "Attendance session auto-created for activity " + activityId
+        );
+        return savedSession;
+    }
+
+    /**
+     * 由活动编辑流程调用：同步签到活动的开场标题与结束时间。
+     */
+    @Transactional
+    public void syncOpenSessionForActivity(Long clubId, Long activityId, String title, Instant endsAt) {
+        List<AttendanceSessionEntity> sessions = attendanceSessionRepository
+                .findAllByActivityIdAndStatus(activityId, AttendanceSessionStatus.OPEN);
+        for (AttendanceSessionEntity session : sessions) {
+            if (!Objects.equals(session.getClubId(), clubId)) {
+                continue;
+            }
+            session.setTitle(title == null ? "" : title.trim());
+            session.setEndsAt(endsAt);
+            attendanceSessionRepository.save(session);
+        }
+    }
+
+    /**
+     * 由活动关闭流程调用：结束并结算该活动下所有未结束的签到场次。
+     */
+    @Transactional
+    public int closeOpenSessionsForActivity(Long clubId, Long activityId, Long operatorId) {
+        List<AttendanceSessionEntity> sessions = attendanceSessionRepository
+                .findAllByActivityIdAndStatus(activityId, AttendanceSessionStatus.OPEN);
+        Instant now = Instant.now();
+        int closed = 0;
+        for (AttendanceSessionEntity session : sessions) {
+            if (!Objects.equals(session.getClubId(), clubId)) {
+                continue;
+            }
+            closeAndSettle(session, operatorId, now);
+            closed++;
+        }
+        return closed;
+    }
+
+    private AttendanceSessionEntity createOpenSession(Long clubId,
+                                                      String title,
+                                                      Long scoreRuleId,
+                                                      Long activityId,
+                                                      Instant endsAt,
+                                                      Long operatorId) {
+        AttendanceSessionEntity session = new AttendanceSessionEntity();
+        session.setClubId(clubId);
+        session.setTitle(title);
+        session.setScoreRuleId(scoreRuleId);
+        session.setActivityId(activityId);
+        session.setCreatedBy(operatorId);
         session.setStatus(AttendanceSessionStatus.OPEN);
-        session.setStartedAt(now);
+        session.setStartedAt(Instant.now());
         session.setEndsAt(endsAt);
         session.setShareToken(generateShareToken());
         AttendanceSessionEntity savedSession = attendanceSessionRepository.save(session);
@@ -157,15 +256,7 @@ public class ManagerAttendanceSessionService {
                 })
                 .toList();
         attendanceRecordRepository.saveAll(records);
-
-        auditService.create(
-                "ATTENDANCE_SESSION_CREATED",
-                operator.userId(),
-                "ATTENDANCE_SESSION",
-                String.valueOf(savedSession.getId()),
-                "Attendance activity created for " + club.getName()
-        );
-        return buildDetail(savedSession);
+        return savedSession;
     }
 
     @Transactional
@@ -300,6 +391,11 @@ public class ManagerAttendanceSessionService {
                     long checkedOutCount = sessionRecords.stream().filter(item -> item.getStatus() == AttendanceRecordStatus.CHECKED_OUT).count();
                     long settledCount = sessionRecords.stream().filter(AttendanceRecordEntity::isSettled).count();
                     ScoreRuleEntity rule = ruleMap.get(session.getScoreRuleId());
+                    // Inactive rules are hidden from display so legacy sessions
+                    // referencing disabled rules no longer advertise them.
+                    if (rule != null && rule.getStatus() != ScoreRuleStatus.ACTIVE) {
+                        rule = null;
+                    }
                     ActivityEntity activity = session.getActivityId() == null ? null : activityMap.get(session.getActivityId());
                     return new ManagerAttendanceSessionSummaryResponse(
                             session.getId(),
@@ -343,6 +439,13 @@ public class ManagerAttendanceSessionService {
     private AttendanceSessionEntity getRequiredSession(Long clubId, Long sessionId) {
         return attendanceSessionRepository.findByIdAndClubId(sessionId, clubId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "attendance session not found"));
+    }
+
+    /**
+     * 供活动服务校验「签到活动」选择的积分规则是否可用。
+     */
+    public ScoreRuleEntity resolveAttendanceScoreRule(Long clubId, Long scoreRuleId) {
+        return getValidScoreRuleForClub(clubId, scoreRuleId);
     }
 
     private ScoreRuleEntity getValidScoreRuleForClub(Long clubId, Long scoreRuleId) {
@@ -394,7 +497,12 @@ public class ManagerAttendanceSessionService {
             return currentUser;
         }
         if (currentUser.role() == UserRole.STUDENT) {
-            clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.ATTENDANCE_MANAGEMENT);
+            // 学生干部拥有「活动管理」或「签到管理」任一职务权限即可发放签到。
+            clubDutyAccessService.requireAnyPermission(
+                    clubId,
+                    ClubDutyPermission.ATTENDANCE_MANAGEMENT,
+                    ClubDutyPermission.ACTIVITY_MANAGEMENT
+            );
             return currentUser;
         }
         throw new BusinessException(ErrorCode.FORBIDDEN, "attendance session permission denied");

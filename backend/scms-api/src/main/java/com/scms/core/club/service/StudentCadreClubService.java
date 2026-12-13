@@ -97,7 +97,10 @@ public class StudentCadreClubService {
                 activityRepository.findAllByClubIdInOrderByCreatedAtDescIdDesc(List.of(clubId)).size(),
                 duty == null ? null : duty.getId(),
                 duty == null ? "" : duty.getName(),
-                clubDutySupport.toPermissionValues(duty),
+                clubDutyAccessService.getEffectivePermissions(membership)
+                        .stream()
+                        .map(Enum::name)
+                        .toList(),
                 club.getCreatedAt(),
                 club.getUpdatedAt()
         );
@@ -144,7 +147,10 @@ public class StudentCadreClubService {
                             duty == null ? null : duty.getId(),
                             duty == null ? "" : duty.getName(),
                             clubDutySupport.toPermissionValues(duty),
-                            member.getCreatedAt()
+                            clubDutyAccessService.getExtraPermissionValues(member),
+                            member.getCreatedAt(),
+                            "",
+                            false
                     );
                 })
                 .toList();
@@ -229,8 +235,8 @@ public class StudentCadreClubService {
 
     private ClubStudentMemberEntity requireDutyWorkspaceAccess(Long clubId) {
         ClubStudentMemberEntity membership = clubDutyAccessService.requireMembership(clubId);
-        ClubDutyEntity duty = clubDutyAccessService.getDuty(membership);
-        if (duty == null || duty.getPermissions() == null || duty.getPermissions().isEmpty()) {
+        // 有效权限 = 职务权限 + 个人附加权限，任一存在即可进入干部工作台。
+        if (clubDutyAccessService.getEffectivePermissions(membership).isEmpty()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "student duty workspace unavailable");
         }
         return membership;

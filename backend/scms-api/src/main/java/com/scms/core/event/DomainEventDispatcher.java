@@ -36,6 +36,24 @@ public class DomainEventDispatcher {
                 }
                 auditService.create(event.topic(), operatorId, "activity", stringValue(payload.get("activityId")), details);
             }
+            case DomainEventTopics.REGISTRATION_SUBMITTED -> {
+                if (userId != null) {
+                    notificationService.create(userId, "REGISTRATION", "报名已提交", "你的活动报名已提交，等待社团审批。");
+                }
+                auditService.create(event.topic(), operatorId, "activity", stringValue(payload.get("activityId")), details);
+            }
+            case DomainEventTopics.REGISTRATION_APPROVED -> {
+                if (userId != null) {
+                    notificationService.create(userId, "REGISTRATION", "报名已通过", "你的活动报名已通过审批。");
+                }
+                auditService.create(event.topic(), operatorId, "activity", stringValue(payload.get("activityId")), details);
+            }
+            case DomainEventTopics.REGISTRATION_REJECTED -> {
+                if (userId != null) {
+                    notificationService.create(userId, "REGISTRATION", "报名未通过", "你的活动报名未通过审批。");
+                }
+                auditService.create(event.topic(), operatorId, "activity", stringValue(payload.get("activityId")), details);
+            }
             case DomainEventTopics.REGISTRATION_CANCELED -> {
                 if (userId != null) {
                     notificationService.create(userId, "REGISTRATION", "报名取消", "你已取消报名活动。");

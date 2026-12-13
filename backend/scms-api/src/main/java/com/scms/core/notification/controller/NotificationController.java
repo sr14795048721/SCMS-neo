@@ -6,6 +6,7 @@ import com.scms.core.common.exception.BusinessException;
 import com.scms.core.common.web.ApiResponseFactory;
 import com.scms.core.notification.domain.NotificationStatus;
 import com.scms.core.notification.dto.NotificationFeedResponse;
+import com.scms.core.notification.dto.NotificationMarkAllResponse;
 import com.scms.core.notification.dto.NotificationResponse;
 import com.scms.core.notification.dto.NotificationSummaryResponse;
 import com.scms.core.notification.service.NotificationService;
@@ -57,6 +58,12 @@ public class NotificationController {
     ) {
         Long userId = currentUserProvider.getRequiredUser().userId();
         return responseFactory.success(notificationService.getFeed(userId, parseRequiredStatus(status), page, size));
+    }
+
+    @PostMapping("/me/read-all")
+    public ApiResponse<NotificationMarkAllResponse> markAllMyNotificationsRead() {
+        Long userId = currentUserProvider.getRequiredUser().userId();
+        return responseFactory.success(notificationService.markAllRead(userId));
     }
 
     @PostMapping("/{notificationId}/read")

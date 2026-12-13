@@ -87,6 +87,8 @@ scms:
     api-key: ${SCMS_AI_API_KEY:}
     model: ${SCMS_AI_MODEL:Pro/deepseek-ai/DeepSeek-V3.1-Terminus}
     ocr-model: ${SCMS_AI_OCR_MODEL:Qwen/Qwen2.5-VL-32B-Instruct}
+    ocr-provider: ${SCMS_AI_OCR_PROVIDER:siliconflow}
+    ocr-local-url: ${SCMS_AI_OCR_LOCAL_URL:http://127.0.0.1:18090/ocr}
     system-prompt: ${SCMS_AI_SYSTEM_PROMPT:You are a helpful assistant}
     timeout-seconds: ${SCMS_AI_TIMEOUT_SECONDS:60}
   portal:

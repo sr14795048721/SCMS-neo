@@ -2,6 +2,7 @@ package com.scms.core.activity;
 
 import com.scms.core.activity.dto.AdminActivityMutationRequest;
 import com.scms.core.activity.repository.ActivityRepository;
+import com.scms.core.activity.service.ActivityScoreSettlementService;
 import com.scms.core.activity.service.ManagerActivityService;
 import com.scms.core.audit.service.AuditService;
 import com.scms.core.club.domain.ClubEntity;
@@ -10,6 +11,7 @@ import com.scms.core.club.repository.ClubRepository;
 import com.scms.core.common.error.ErrorCode;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.event.DomainEventPublisher;
+import com.scms.core.attendance.service.ManagerAttendanceSessionService;
 import com.scms.core.notification.service.NotificationService;
 import com.scms.core.registration.repository.RegistrationRepository;
 import com.scms.core.security.AuthenticatedUser;
@@ -41,6 +43,8 @@ class ManagerActivityServiceTest {
     private DomainEventPublisher domainEventPublisher;
     private UserRepository userRepository;
     private NotificationService notificationService;
+    private ManagerAttendanceSessionService attendanceSessionService;
+    private ActivityScoreSettlementService activityScoreSettlementService;
     private ManagerActivityService managerActivityService;
 
     @BeforeEach
@@ -54,6 +58,8 @@ class ManagerActivityServiceTest {
         domainEventPublisher = mock(DomainEventPublisher.class);
         userRepository = mock(UserRepository.class);
         notificationService = mock(NotificationService.class);
+        attendanceSessionService = mock(ManagerAttendanceSessionService.class);
+        activityScoreSettlementService = mock(ActivityScoreSettlementService.class);
 
         managerActivityService = new ManagerActivityService(
                 activityRepository,
@@ -64,7 +70,9 @@ class ManagerActivityServiceTest {
                 auditService,
                 domainEventPublisher,
                 userRepository,
-                notificationService
+                notificationService,
+                attendanceSessionService,
+                activityScoreSettlementService
         );
     }
 
@@ -86,7 +94,14 @@ class ManagerActivityServiceTest {
                         "Hall",
                         Instant.now().plusSeconds(7200),
                         Instant.now().plusSeconds(10800),
-                        30
+                        30,
+                        "NORMAL",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
                 ))
         );
 

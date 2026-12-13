@@ -12,6 +12,8 @@ public class AiProperties {
     private String apiKey = "";
     private String model = "Pro/deepseek-ai/DeepSeek-V3.1-Terminus";
     private String ocrModel = "Qwen/Qwen2.5-VL-32B-Instruct";
+    private String ocrProvider = "siliconflow";
+    private String ocrLocalUrl = "http://127.0.0.1:18090/ocr";
     private String systemPrompt = "You are a helpful assistant";
     private int timeoutSeconds = 60;
 
@@ -53,6 +55,22 @@ public class AiProperties {
 
     public void setOcrModel(String ocrModel) {
         this.ocrModel = ocrModel;
+    }
+
+    public String getOcrProvider() {
+        return ocrProvider;
+    }
+
+    public void setOcrProvider(String ocrProvider) {
+        this.ocrProvider = ocrProvider;
+    }
+
+    public String getOcrLocalUrl() {
+        return ocrLocalUrl;
+    }
+
+    public void setOcrLocalUrl(String ocrLocalUrl) {
+        this.ocrLocalUrl = ocrLocalUrl;
     }
 
     public String getSystemPrompt() {

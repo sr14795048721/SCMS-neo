@@ -9,6 +9,7 @@ public record AttendanceActivityResponse(
         String clubName,
         String title,
         String status,
+        String attendanceScope,
         Instant endsAt,
         String scoreRuleName,
         int scoreDelta,

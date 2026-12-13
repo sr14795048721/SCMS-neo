@@ -5,6 +5,7 @@ import com.scms.core.common.exception.BusinessException;
 import com.scms.core.notification.domain.NotificationEntity;
 import com.scms.core.notification.domain.NotificationStatus;
 import com.scms.core.notification.dto.NotificationFeedResponse;
+import com.scms.core.notification.dto.NotificationMarkAllResponse;
 import com.scms.core.notification.dto.NotificationResponse;
 import com.scms.core.notification.dto.NotificationSummaryResponse;
 import com.scms.core.notification.repository.NotificationRepository;
@@ -97,6 +98,12 @@ public class NotificationService {
         entity.setStatus(NotificationStatus.READ);
         NotificationEntity saved = notificationRepository.save(entity);
         return toResponse(saved);
+    }
+
+    @Transactional
+    public NotificationMarkAllResponse markAllRead(Long userId) {
+        int markedCount = notificationRepository.markAllReadByUserId(userId);
+        return new NotificationMarkAllResponse(markedCount);
     }
 
     private String normalizeTargetPath(String targetPath) {

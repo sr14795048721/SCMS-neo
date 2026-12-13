@@ -16,4 +16,12 @@ public class CurrentUserProvider {
         }
         return user;
     }
+
+    public AuthenticatedUser getOptionalUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser user)) {
+            return null;
+        }
+        return user;
+    }
 }

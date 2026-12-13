@@ -39,17 +39,20 @@ public class StudentClubDiscoverService {
     private final ClubJoinRequestRepository clubJoinRequestRepository;
     private final CurrentUserProvider currentUserProvider;
     private final ClubDutySupport clubDutySupport;
+    private final ClubDutyAccessService clubDutyAccessService;
 
     public StudentClubDiscoverService(ClubRepository clubRepository,
                                       ClubStudentMemberRepository clubStudentMemberRepository,
                                       ClubJoinRequestRepository clubJoinRequestRepository,
                                       CurrentUserProvider currentUserProvider,
-                                      ClubDutySupport clubDutySupport) {
+                                      ClubDutySupport clubDutySupport,
+                                      ClubDutyAccessService clubDutyAccessService) {
         this.clubRepository = clubRepository;
         this.clubStudentMemberRepository = clubStudentMemberRepository;
         this.clubJoinRequestRepository = clubJoinRequestRepository;
         this.currentUserProvider = currentUserProvider;
         this.clubDutySupport = clubDutySupport;
+        this.clubDutyAccessService = clubDutyAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -116,7 +119,12 @@ public class StudentClubDiscoverService {
         ClubMemberRole role = membership == null || membership.getRole() == null ? ClubMemberRole.MEMBER : membership.getRole();
         Long dutyId = membership == null ? null : membership.getDutyId();
         ClubDutyEntity duty = dutyId == null ? null : dutyMap.get(dutyId);
-        java.util.List<String> dutyPermissions = clubDutySupport.toPermissionValues(duty);
+        java.util.List<String> dutyPermissions = membership == null
+                ? java.util.List.of()
+                : clubDutyAccessService.getEffectivePermissions(membership)
+                        .stream()
+                        .map(Enum::name)
+                        .toList();
         return new StudentDiscoverClubResponse(
                 club.getId(),
                 club.getName(),

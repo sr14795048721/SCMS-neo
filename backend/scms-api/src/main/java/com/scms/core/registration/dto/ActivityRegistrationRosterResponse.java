@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record ActivityRegistrationRosterResponse(
         Long registrationId,
+        String status,
         Long userId,
         String username,
         String displayName,

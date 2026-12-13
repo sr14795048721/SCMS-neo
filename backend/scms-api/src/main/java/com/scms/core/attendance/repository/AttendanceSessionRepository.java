@@ -15,11 +15,15 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
 
     List<AttendanceSessionEntity> findAllByStatusAndEndsAtLessThanEqual(AttendanceSessionStatus status, Instant now);
 
+    List<AttendanceSessionEntity> findAllByStatus(AttendanceSessionStatus status);
+
     Optional<AttendanceSessionEntity> findByIdAndClubId(Long id, Long clubId);
 
     Optional<AttendanceSessionEntity> findByShareToken(String shareToken);
 
     List<AttendanceSessionEntity> findAllByActivityIdInAndStatus(List<Long> activityIds, AttendanceSessionStatus status);
+
+    List<AttendanceSessionEntity> findAllByActivityIdAndStatus(Long activityId, AttendanceSessionStatus status);
 
     @Modifying
     @Query("""

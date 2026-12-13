@@ -92,6 +92,7 @@ public class AdminUserService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final AdminStudentExcelService adminStudentExcelService;
+    private final com.scms.core.auth.service.PasswordVaultService passwordVaultService;
     private final TransactionTemplate requiresNewTransactionTemplate;
 
     public AdminUserService(AdminUserQueryRepository adminUserQueryRepository,
@@ -117,7 +118,8 @@ public class AdminUserService {
                             NotificationService notificationService,
                             AuditService auditService,
                             AdminStudentExcelService adminStudentExcelService,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager,
+                            com.scms.core.auth.service.PasswordVaultService passwordVaultService) {
         this.adminUserQueryRepository = adminUserQueryRepository;
         this.userRepository = userRepository;
         this.studentInfoRepository = studentInfoRepository;
@@ -141,6 +143,7 @@ public class AdminUserService {
         this.notificationService = notificationService;
         this.auditService = auditService;
         this.adminStudentExcelService = adminStudentExcelService;
+        this.passwordVaultService = passwordVaultService;
         this.requiresNewTransactionTemplate = new TransactionTemplate(transactionManager);
         this.requiresNewTransactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -313,6 +316,7 @@ public class AdminUserService {
         String encodedPassword = passwordEncoder.encode(DEFAULT_STUDENT_PASSWORD);
         for (UserEntity user : users) {
             user.setPasswordHash(encodedPassword);
+            passwordVaultService.save(user.getId(), DEFAULT_STUDENT_PASSWORD);
         }
         userRepository.saveAll(users);
         for (UserEntity user : users) {
@@ -335,6 +339,7 @@ public class AdminUserService {
 
         user.setPasswordHash(passwordEncoder.encode(DEFAULT_STUDENT_PASSWORD));
         userRepository.save(user);
+        passwordVaultService.save(userId, DEFAULT_STUDENT_PASSWORD);
 
         notificationService.create(userId, "SECURITY", "密码已重置", "管理员已将你的密码重置为 student123。");
         auditService.create(
@@ -578,6 +583,7 @@ public class AdminUserService {
         user.setRole(UserRole.STUDENT);
         user.setEnabled(resolveImportEnabled(row.enabled()));
         UserEntity savedUser = userRepository.saveAndFlush(user);
+        passwordVaultService.save(savedUser.getId(), DEFAULT_STUDENT_PASSWORD);
 
         StudentInfoEntity info = createEmptyStudentInfo(savedUser.getId());
         info.setDisplayName(trimToNull(row.displayName()));

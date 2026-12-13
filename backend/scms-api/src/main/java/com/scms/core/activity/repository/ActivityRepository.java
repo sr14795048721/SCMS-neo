@@ -2,6 +2,7 @@ package com.scms.core.activity.repository;
 
 import com.scms.core.activity.domain.ActivityEntity;
 import com.scms.core.activity.domain.ActivityStatus;
+import com.scms.core.activity.domain.ActivityType;
 import com.scms.core.club.repository.ClubRelationCountProjection;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -59,12 +60,21 @@ public interface ActivityRepository extends JpaRepository<ActivityEntity, Long> 
             where a.clubId = :clubId
               and a.status = com.scms.core.activity.domain.ActivityStatus.PUBLISHED
               and c.status = com.scms.core.club.domain.ClubStatus.ACTIVE
-              and (a.endTime is null or a.endTime >= CURRENT_TIMESTAMP)
+              and (
+                a.endTime is null
+                or a.endTime >= CURRENT_TIMESTAMP
+                or (
+                  a.activityType = com.scms.core.activity.domain.ActivityType.ATTENDANCE
+                  and a.status = com.scms.core.activity.domain.ActivityStatus.PUBLISHED
+                )
+              )
             order by a.startTime asc, a.id desc
             """)
     List<ActivityEntity> findAllStudentVisibleByClubId(@Param("clubId") Long clubId);
 
     List<ActivityEntity> findAllByClubIdInOrderByCreatedAtDescIdDesc(Collection<Long> clubIds);
+
+    List<ActivityEntity> findAllByStatusAndActivityType(ActivityStatus status, ActivityType activityType);
 
     @Query("""
             select a.clubId as clubId, count(a.id) as relationCount

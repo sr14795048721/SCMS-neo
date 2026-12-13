@@ -81,6 +81,7 @@ class StudentCadreClubServiceTest {
 
         when(clubDutyAccessService.requireMembership(1L)).thenReturn(membership);
         when(clubDutyAccessService.getDuty(membership)).thenReturn(null);
+        when(clubDutyAccessService.getEffectivePermissions(membership)).thenReturn(List.of());
 
         BusinessException exception = assertThrows(BusinessException.class, () -> studentCadreClubService.getWorkspace(1L));
 
@@ -112,6 +113,7 @@ class StudentCadreClubServiceTest {
 
         when(clubDutyAccessService.requireMembership(1L)).thenReturn(membership);
         when(clubDutyAccessService.getDuty(membership)).thenReturn(duty);
+        when(clubDutyAccessService.getEffectivePermissions(membership)).thenReturn(List.of(ClubDutyPermission.SCORE_MANAGEMENT));
         when(clubDutySupport.toPermissionValues(duty)).thenReturn(List.of("SCORE_MANAGEMENT"));
         when(clubStudentMemberRepository.findAllByClubId(1L)).thenReturn(List.of(membership));
         when(clubJoinRequestRepository.countByClubIdAndStatus(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any()))

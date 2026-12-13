@@ -7,6 +7,7 @@ public record ClubScoreBatchOcrResponse(
         int matchedCount,
         int ambiguousCount,
         int unmatchedCount,
-        int duplicateCount
+        int duplicateCount,
+        List<ClubScoreBatchCandidate> roster
 ) {
 }

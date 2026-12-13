@@ -1,5 +1,6 @@
 package com.scms.core.activity.service;
 
+import com.scms.core.activity.domain.ActivityRecurrence;
 import com.scms.core.activity.domain.ActivityEntity;
 import com.scms.core.activity.dto.ActivityResponse;
 import com.scms.core.activity.repository.ActivityRepository;
@@ -36,6 +37,11 @@ public class ActivityService {
                 entity.getEndTime(),
                 entity.getCapacity(),
                 entity.getStatus().name(),
+                entity.getActivityType().name(),
+                entity.isRegistrationApprovalRequired(),
+                entity.getAttendanceScoreRuleId(),
+                entity.getRecurringType().name(),
+                ActivityRecurrence.parseDays(entity.getRecurringDays()),
                 entity.getCreatedBy(),
                 entity.getCreatedAt(),
                 null

@@ -4,6 +4,7 @@ import com.scms.core.activity.domain.ActivityEntity;
 import com.scms.core.activity.domain.ActivityStatus;
 import com.scms.core.activity.dto.AdminActivityMutationRequest;
 import com.scms.core.activity.repository.ActivityRepository;
+import com.scms.core.activity.service.ActivityScoreSettlementService;
 import com.scms.core.activity.service.AdminActivityService;
 import com.scms.core.audit.service.AuditService;
 import com.scms.core.club.domain.ClubEntity;
@@ -43,6 +44,7 @@ class AdminActivityServiceTest {
     private CurrentUserProvider currentUserProvider;
     private AuditService auditService;
     private DomainEventPublisher domainEventPublisher;
+    private ActivityScoreSettlementService activityScoreSettlementService;
     private AdminActivityService adminActivityService;
 
     @BeforeEach
@@ -55,6 +57,7 @@ class AdminActivityServiceTest {
         currentUserProvider = mock(CurrentUserProvider.class);
         auditService = mock(AuditService.class);
         domainEventPublisher = mock(DomainEventPublisher.class);
+        activityScoreSettlementService = mock(ActivityScoreSettlementService.class);
 
         adminActivityService = new AdminActivityService(
                 activityRepository,
@@ -64,7 +67,8 @@ class AdminActivityServiceTest {
                 studentInfoRepository,
                 currentUserProvider,
                 auditService,
-                domainEventPublisher
+                domainEventPublisher,
+                activityScoreSettlementService
         );
 
         when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(1L, "admin", UserRole.ADMIN));
@@ -89,7 +93,14 @@ class AdminActivityServiceTest {
                 "Room 101",
                 Instant.parse("2030-01-01T10:00:00Z"),
                 Instant.parse("2030-01-01T12:00:00Z"),
-                20
+                20,
+                "NORMAL",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
         ));
 
         assertEquals("DRAFT", response.status());
@@ -111,7 +122,14 @@ class AdminActivityServiceTest {
                 "Room 102",
                 Instant.parse("2030-01-01T10:00:00Z"),
                 Instant.parse("2030-01-01T12:00:00Z"),
-                3
+                3,
+                "NORMAL",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
         )));
     }
 

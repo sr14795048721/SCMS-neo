@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -25,32 +26,48 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final CurrentUserProvider currentUserProvider;
+    private final LoginLockoutService loginLockoutService;
+    private final PasswordVaultService passwordVaultService;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       CurrentUserProvider currentUserProvider) {
+                       CurrentUserProvider currentUserProvider,
+                       LoginLockoutService loginLockoutService,
+                       PasswordVaultService passwordVaultService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.currentUserProvider = currentUserProvider;
+        this.loginLockoutService = loginLockoutService;
+        this.passwordVaultService = passwordVaultService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public TokenResponse login(String usernameOrEmail, String password) {
         String identifier = sanitize(usernameOrEmail);
         String emailCandidate = normalizeEmail(identifier);
 
-        UserEntity user = userRepository.findByUsernameOrEmail(identifier, emailCandidate)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误"));
+        Optional<UserEntity> found = userRepository.findByUsernameOrEmail(identifier, emailCandidate);
+        // 封禁按登录名记录：邮箱登录也归一到用户名，避免同一账号绕过计数
+        String lockoutKey = found.map(UserEntity::getUsername).orElse(identifier.toLowerCase(Locale.ROOT));
+        loginLockoutService.assertNotLocked(lockoutKey);
 
+        if (found.isEmpty()) {
+            loginLockoutService.recordFailure(lockoutKey);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+        }
+
+        UserEntity user = found.get();
         if (!user.isEnabled()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "账号已被禁用");
         }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            loginLockoutService.recordFailure(lockoutKey);
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
         }
 
+        loginLockoutService.recordSuccess(lockoutKey);
         TokenPair pair = jwtService.issueTokenPair(user);
         return toTokenResponse(pair);
     }
@@ -73,7 +90,8 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setRole(UserRole.STUDENT);
         user.setEnabled(true);
-        userRepository.save(user);
+        UserEntity saved = userRepository.save(user);
+        passwordVaultService.save(saved.getId(), password);
     }
 
     @Transactional(readOnly = true)

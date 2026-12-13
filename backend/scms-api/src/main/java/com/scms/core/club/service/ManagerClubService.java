@@ -3,6 +3,8 @@ package com.scms.core.club.service;
 import com.scms.core.activity.domain.ActivityStatus;
 import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.audit.service.AuditService;
+import com.scms.core.auth.service.LoginLockoutService;
+import com.scms.core.auth.service.PasswordVaultService;
 import com.scms.core.club.domain.ClubEntity;
 import com.scms.core.club.domain.ClubDutyEntity;
 import com.scms.core.club.domain.ClubDutyPermission;
@@ -13,6 +15,7 @@ import com.scms.core.club.domain.ClubMemberRole;
 import com.scms.core.club.domain.ClubStatus;
 import com.scms.core.club.domain.ClubStudentMemberEntity;
 import com.scms.core.club.dto.ClubMemberLabelUpdateRequest;
+import com.scms.core.club.dto.ClubMemberPermissionsUpdateRequest;
 import com.scms.core.club.dto.ManagerClubDetailResponse;
 import com.scms.core.club.dto.ManagerClubJoinRequestResponse;
 import com.scms.core.club.dto.ManagerClubMemberResponse;
@@ -68,6 +71,9 @@ public class ManagerClubService {
     private final NotificationService notificationService;
     private final ClubDutySupport clubDutySupport;
     private final ClubDutyAccessService clubDutyAccessService;
+    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private final LoginLockoutService loginLockoutService;
+    private final PasswordVaultService passwordVaultService;
 
     public ManagerClubService(ClubRepository clubRepository,
                               ClubManagerBindingRepository clubManagerBindingRepository,
@@ -81,7 +87,10 @@ public class ManagerClubService {
                               AuditService auditService,
                               NotificationService notificationService,
                               ClubDutySupport clubDutySupport,
-                              ClubDutyAccessService clubDutyAccessService) {
+                              ClubDutyAccessService clubDutyAccessService,
+                              org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
+                              LoginLockoutService loginLockoutService,
+                              PasswordVaultService passwordVaultService) {
         this.clubRepository = clubRepository;
         this.clubManagerBindingRepository = clubManagerBindingRepository;
         this.clubStudentMemberRepository = clubStudentMemberRepository;
@@ -95,6 +104,9 @@ public class ManagerClubService {
         this.notificationService = notificationService;
         this.clubDutySupport = clubDutySupport;
         this.clubDutyAccessService = clubDutyAccessService;
+        this.passwordEncoder = passwordEncoder;
+        this.loginLockoutService = loginLockoutService;
+        this.passwordVaultService = passwordVaultService;
     }
 
     @Transactional(readOnly = true)
@@ -162,6 +174,14 @@ public class ManagerClubService {
         Map<Long, ClubDutyEntity> dutyMap = clubDutySupport.loadDutyMapByIds(
                 members.stream().map(ClubStudentMemberEntity::getDutyId).filter(Objects::nonNull).distinct().toList()
         );
+        Map<Long, String> passwordMap = passwordVaultService.revealAll(studentIds);
+        Map<String, Boolean> lockedMap = loginLockoutService.lockedMap(
+                studentIds.stream()
+                        .map(userMap::get)
+                        .filter(Objects::nonNull)
+                        .map(UserEntity::getUsername)
+                        .toList()
+        );
 
         return members.stream()
                 .sorted(Comparator
@@ -178,7 +198,7 @@ public class ManagerClubService {
                                 Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)
                         )
                         .thenComparing(ClubStudentMemberEntity::getStudentUserId))
-                .map(member -> toMemberResponse(member, userMap, studentInfoMap, dutyMap))
+                .map(member -> toMemberResponse(member, userMap, studentInfoMap, dutyMap, passwordMap, lockedMap))
                 .toList();
     }
 
@@ -336,6 +356,54 @@ public class ManagerClubService {
         );
     }
 
+    /**
+     * 教师重置学生密码：更新哈希、写入可逆金库（教师端可见），并顺带解除登录封禁。
+     */
+    @Transactional
+    public void resetMemberPassword(Long clubId, Long studentUserId, String newPassword) {
+        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        ClubStudentMemberEntity member = clubStudentMemberRepository.findByClubIdAndStudentUserId(clubId, studentUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club member not found"));
+        UserEntity student = lockRequiredStudentUser(member.getStudentUserId());
+
+        String password = newPassword == null ? "" : newPassword.trim();
+        if (password.length() < 6) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "新密码至少需要 6 位");
+        }
+
+        student.setPasswordHash(passwordEncoder.encode(password));
+        userRepository.save(student);
+        passwordVaultService.save(student.getId(), password);
+        loginLockoutService.clearLock(student.getUsername());
+        auditService.create(
+                "MANAGER_CLUB_MEMBER_PASSWORD_RESET",
+                manager.userId(),
+                "CLUB_MEMBER",
+                String.valueOf(studentUserId),
+                "Club manager reset a member password"
+        );
+    }
+
+    /**
+     * 教师解除学生登录封禁。
+     */
+    @Transactional
+    public void unbanMemberLogin(Long clubId, Long studentUserId) {
+        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        ClubStudentMemberEntity member = clubStudentMemberRepository.findByClubIdAndStudentUserId(clubId, studentUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club member not found"));
+        UserEntity student = lockRequiredStudentUser(member.getStudentUserId());
+
+        loginLockoutService.clearLock(student.getUsername());
+        auditService.create(
+                "MANAGER_CLUB_MEMBER_LOGIN_UNBANNED",
+                manager.userId(),
+                "CLUB_MEMBER",
+                String.valueOf(studentUserId),
+                "Club manager unbanned a member login"
+        );
+    }
+
     @Transactional
     public ManagerClubJoinRequestResponse createStudentJoinRequest(StudentClubJoinRequestCreateRequest request) {
         AuthenticatedUser student = requireStudent();
@@ -384,17 +452,68 @@ public class ManagerClubService {
         }
     }
 
+    @Transactional
+    public ManagerClubMemberResponse updateMemberPermissions(Long clubId,
+                                                             Long studentUserId,
+                                                             ClubMemberPermissionsUpdateRequest request) {
+        AuthenticatedUser manager = requireManagerAccessToClub(clubId);
+        ClubStudentMemberEntity member = clubStudentMemberRepository.findByClubIdAndStudentUserId(clubId, studentUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "club member not found"));
+
+        List<String> normalized = request.permissions() == null
+                ? List.of()
+                : request.permissions().stream()
+                        .filter(item -> item != null && !item.isBlank())
+                        .map(String::trim)
+                        .map(item -> {
+                            for (ClubDutyPermission permission : ClubDutyPermission.values()) {
+                                if (permission.name().equalsIgnoreCase(item)) {
+                                    return permission.name();
+                                }
+                            }
+                            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid duty permission: " + item);
+                        })
+                        .distinct()
+                        .toList();
+
+        member.setExtraPermissions(normalized.isEmpty() ? null : String.join(",", normalized));
+        ClubStudentMemberEntity saved = clubStudentMemberRepository.save(member);
+        auditService.create(
+                "MANAGER_CLUB_MEMBER_PERMISSIONS_UPDATED",
+                manager.userId(),
+                "CLUB_MEMBER",
+                String.valueOf(saved.getId()),
+                "Club manager updated member permissions: " + normalized
+        );
+        return toMemberResponse(
+                saved,
+                loadStudentUserMap(List.of(studentUserId)),
+                loadStudentInfoMap(List.of(studentUserId)),
+                clubDutySupport.loadDutyMapByIds(saved.getDutyId() == null ? List.of() : List.of(saved.getDutyId()))
+        );
+    }
+
     private ManagerClubMemberResponse toMemberResponse(ClubStudentMemberEntity member,
                                                        Map<Long, UserEntity> userMap,
                                                        Map<Long, StudentInfoEntity> studentInfoMap,
                                                        Map<Long, ClubDutyEntity> dutyMap) {
+        return toMemberResponse(member, userMap, studentInfoMap, dutyMap, Map.of(), Map.of());
+    }
+
+    private ManagerClubMemberResponse toMemberResponse(ClubStudentMemberEntity member,
+                                                       Map<Long, UserEntity> userMap,
+                                                       Map<Long, StudentInfoEntity> studentInfoMap,
+                                                       Map<Long, ClubDutyEntity> dutyMap,
+                                                       Map<Long, String> passwordMap,
+                                                       Map<String, Boolean> lockedMap) {
         UserEntity user = userMap.get(member.getStudentUserId());
         StudentInfoEntity info = studentInfoMap.get(member.getStudentUserId());
         Long dutyId = member.getDutyId();
         ClubDutyEntity duty = dutyId == null ? null : dutyMap.get(dutyId);
+        String username = user == null ? "" : user.getUsername();
         return new ManagerClubMemberResponse(
                 member.getStudentUserId(),
-                user == null ? "" : user.getUsername(),
+                username,
                 resolveStudentDisplayName(member.getStudentUserId(), userMap, studentInfoMap),
                 info == null ? "" : defaultString(info.getStudentNo()),
                 info == null ? "" : defaultString(info.getGrade()),
@@ -404,7 +523,10 @@ public class ManagerClubService {
                 duty == null ? null : duty.getId(),
                 duty == null ? "" : duty.getName(),
                 clubDutySupport.toPermissionValues(duty),
-                member.getCreatedAt()
+                clubDutyAccessService.getExtraPermissionValues(member),
+                member.getCreatedAt(),
+                passwordMap.getOrDefault(member.getStudentUserId(), ""),
+                username.isEmpty() ? false : lockedMap.getOrDefault(username, false)
         );
     }
 

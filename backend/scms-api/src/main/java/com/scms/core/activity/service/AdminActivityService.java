@@ -58,6 +58,7 @@ public class AdminActivityService {
     private final CurrentUserProvider currentUserProvider;
     private final AuditService auditService;
     private final DomainEventPublisher domainEventPublisher;
+    private final ActivityScoreSettlementService activityScoreSettlementService;
 
     public AdminActivityService(ActivityRepository activityRepository,
                                 ClubRepository clubRepository,
@@ -66,7 +67,8 @@ public class AdminActivityService {
                                 StudentInfoRepository studentInfoRepository,
                                 CurrentUserProvider currentUserProvider,
                                 AuditService auditService,
-                                DomainEventPublisher domainEventPublisher) {
+                                DomainEventPublisher domainEventPublisher,
+                                ActivityScoreSettlementService activityScoreSettlementService) {
         this.activityRepository = activityRepository;
         this.clubRepository = clubRepository;
         this.registrationRepository = registrationRepository;
@@ -75,6 +77,7 @@ public class AdminActivityService {
         this.currentUserProvider = currentUserProvider;
         this.auditService = auditService;
         this.domainEventPublisher = domainEventPublisher;
+        this.activityScoreSettlementService = activityScoreSettlementService;
     }
 
     @Transactional(readOnly = true)
@@ -197,6 +200,16 @@ public class AdminActivityService {
 
         activity.setStatus(ActivityStatus.CLOSED);
         ActivityEntity saved = activityRepository.save(activity);
+        if (saved.getActivityType() == com.scms.core.activity.domain.ActivityType.NORMAL
+                && saved.getCompletionScoreRuleId() != null) {
+            activityScoreSettlementService.settle(
+                    saved.getId(),
+                    saved.getClubId(),
+                    saved.getTitle(),
+                    saved.getCompletionScoreRuleId(),
+                    admin.userId()
+            );
+        }
         auditService.create("ADMIN_ACTIVITY_CLOSED", admin.userId(), "ACTIVITY", String.valueOf(saved.getId()), "Administrator closed an activity");
         return buildDetail(saved);
     }

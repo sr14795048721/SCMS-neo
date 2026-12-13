@@ -115,7 +115,14 @@ class StudentActivityServiceTest {
                         "Hall",
                         Instant.parse("2026-04-12T08:00:00Z"),
                         Instant.parse("2026-04-12T10:00:00Z"),
-                        50
+                        50,
+                        "NORMAL",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
                 ))
         );
     }
@@ -138,7 +145,14 @@ class StudentActivityServiceTest {
                         "Hall",
                         Instant.parse("2026-04-12T08:00:00Z"),
                         Instant.parse("2026-04-12T10:00:00Z"),
-                        50
+                        50,
+                        "NORMAL",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
                 ))
         );
     }
@@ -163,7 +177,14 @@ class StudentActivityServiceTest {
                 "Gym",
                 Instant.parse("2026-04-12T08:00:00Z"),
                 Instant.parse("2026-04-12T10:00:00Z"),
-                60
+                60,
+                "NORMAL",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
         ));
 
         verify(clubDutyAccessService).requirePermission(7L, ClubDutyPermission.ACTIVITY_MANAGEMENT);

@@ -1,10 +1,15 @@
 package com.scms.core.activity.service;
 
 import com.scms.core.activity.domain.ActivityEntity;
+import com.scms.core.activity.domain.ActivityRecurrence;
+import com.scms.core.activity.domain.ActivityRecurrenceType;
 import com.scms.core.activity.domain.ActivityStatus;
+import com.scms.core.activity.domain.ActivityType;
+import com.scms.core.activity.domain.AttendanceScope;
 import com.scms.core.activity.dto.AdminActivityMutationRequest;
 import com.scms.core.activity.dto.ManagerActivityResponse;
 import com.scms.core.activity.repository.ActivityRepository;
+import com.scms.core.attendance.service.ManagerAttendanceSessionService;
 import com.scms.core.audit.service.AuditService;
 import com.scms.core.notification.service.NotificationService;
 import com.scms.core.club.domain.ClubEntity;
@@ -32,6 +37,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -48,6 +54,8 @@ public class ManagerActivityService {
     private final DomainEventPublisher domainEventPublisher;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final ManagerAttendanceSessionService attendanceSessionService;
+    private final ActivityScoreSettlementService activityScoreSettlementService;
 
     public ManagerActivityService(ActivityRepository activityRepository,
                                   ClubRepository clubRepository,
@@ -57,7 +65,9 @@ public class ManagerActivityService {
                                   AuditService auditService,
                                   DomainEventPublisher domainEventPublisher,
                                   UserRepository userRepository,
-                                  NotificationService notificationService) {
+                                  NotificationService notificationService,
+                                  ManagerAttendanceSessionService attendanceSessionService,
+                                  ActivityScoreSettlementService activityScoreSettlementService) {
         this.activityRepository = activityRepository;
         this.clubRepository = clubRepository;
         this.clubManagerBindingRepository = clubManagerBindingRepository;
@@ -67,6 +77,8 @@ public class ManagerActivityService {
         this.domainEventPublisher = domainEventPublisher;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.attendanceSessionService = attendanceSessionService;
+        this.activityScoreSettlementService = activityScoreSettlementService;
     }
 
     @Transactional(readOnly = true)
@@ -98,6 +110,7 @@ public class ManagerActivityService {
         validateMutationRequest(request, 0L, false);
 
         ActivityEntity entity = new ActivityEntity();
+        ActivityType activityType = resolveActivityType(request.activityType());
         entity.setClubId(club.getId());
         entity.setTitle(normalizeTitle(request.title()));
         entity.setDescription(trimToNull(request.description()));
@@ -105,6 +118,14 @@ public class ManagerActivityService {
         entity.setStartTime(request.startTime());
         entity.setEndTime(request.endTime());
         entity.setCapacity(request.capacity());
+        entity.setActivityType(activityType);
+        entity.setRegistrationApprovalRequired(activityType == ActivityType.NORMAL
+                && Boolean.TRUE.equals(request.registrationApprovalRequired()));
+        entity.setAttendanceScoreRuleId(resolveAttendanceScoreRuleId(club.getId(), activityType, request.attendanceScoreRuleId()));
+        entity.setCompletionScoreRuleId(resolveCompletionScoreRuleId(club.getId(), activityType, request.completionScoreRuleId()));
+        entity.setAttendanceScope(resolveAttendanceScope(activityType, request.attendanceScope()));
+        entity.setRecurringType(resolveRecurrenceType(activityType, request.recurringType()));
+        entity.setRecurringDays(resolveRecurrenceDays(entity.getRecurringType(), request.recurringDays()));
         entity.setStatus(ActivityStatus.DRAFT);
         entity.setCreatedBy(manager.userId());
 
@@ -119,7 +140,13 @@ public class ManagerActivityService {
         ActivityEntity activity = getRequiredManagedActivity(activityId, manager.userId());
         ClubEntity club = requireManagedActiveClub(request.clubId(), manager.userId());
         long registeredCount = registrationRepository.countByActivityIdAndStatus(activityId, RegistrationStatus.REGISTERED);
-        validateMutationRequest(request, registeredCount, activity.getStatus() == ActivityStatus.PUBLISHED);
+        boolean published = activity.getStatus() == ActivityStatus.PUBLISHED;
+        validateMutationRequest(request, registeredCount, published);
+
+        ActivityType activityType = resolveActivityType(request.activityType());
+        if (published && activityType != activity.getActivityType()) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "published activity cannot change activity type");
+        }
 
         activity.setClubId(club.getId());
         activity.setTitle(normalizeTitle(request.title()));
@@ -128,8 +155,24 @@ public class ManagerActivityService {
         activity.setStartTime(request.startTime());
         activity.setEndTime(request.endTime());
         activity.setCapacity(request.capacity());
+        activity.setActivityType(activityType);
+        activity.setRegistrationApprovalRequired(activityType == ActivityType.NORMAL
+                && Boolean.TRUE.equals(request.registrationApprovalRequired()));
+        activity.setAttendanceScoreRuleId(resolveAttendanceScoreRuleId(club.getId(), activityType, request.attendanceScoreRuleId()));
+        activity.setCompletionScoreRuleId(resolveCompletionScoreRuleId(club.getId(), activityType, request.completionScoreRuleId()));
+        activity.setAttendanceScope(resolveAttendanceScope(activityType, request.attendanceScope()));
+        activity.setRecurringType(resolveRecurrenceType(activityType, request.recurringType()));
+        activity.setRecurringDays(resolveRecurrenceDays(activity.getRecurringType(), request.recurringDays()));
 
         ActivityEntity saved = activityRepository.save(activity);
+        if (saved.getActivityType() == ActivityType.ATTENDANCE && saved.getStatus() == ActivityStatus.PUBLISHED) {
+            attendanceSessionService.syncOpenSessionForActivity(
+                    saved.getClubId(),
+                    saved.getId(),
+                    saved.getTitle(),
+                    saved.getEndTime()
+            );
+        }
         auditService.create("MANAGER_ACTIVITY_UPDATED", manager.userId(), "ACTIVITY", String.valueOf(saved.getId()), "Club manager updated an activity");
         return toResponse(saved, club, registeredCount);
     }
@@ -149,6 +192,30 @@ public class ManagerActivityService {
 
         activity.setStatus(ActivityStatus.PUBLISHED);
         ActivityEntity saved = activityRepository.save(activity);
+        if (saved.getActivityType() == ActivityType.ATTENDANCE) {
+            if (saved.getRecurringType() != ActivityRecurrenceType.NONE) {
+                // 长期活动：仅当今天属于开放日时自动开启当日签到场次，其余日期由定时任务按日开启。
+                if (ActivityRecurrence.matchesToday(saved)) {
+                    attendanceSessionService.openSessionForActivity(
+                            saved.getClubId(),
+                            saved.getId(),
+                            saved.getTitle(),
+                            saved.getAttendanceScoreRuleId(),
+                            ActivityRecurrence.endOfDayInstant(java.time.LocalDate.now(ActivityRecurrence.ZONE)),
+                            manager.userId()
+                    );
+                }
+            } else {
+                attendanceSessionService.openSessionForActivity(
+                        saved.getClubId(),
+                        saved.getId(),
+                        saved.getTitle(),
+                        saved.getAttendanceScoreRuleId(),
+                        saved.getEndTime(),
+                        manager.userId()
+                );
+            }
+        }
         notifyStudentsActivityPublished(saved, club);
         publishActivityEvent(saved, manager.userId());
         auditService.create("MANAGER_ACTIVITY_PUBLISHED", manager.userId(), "ACTIVITY", String.valueOf(saved.getId()), "Club manager published an activity");
@@ -170,6 +237,17 @@ public class ManagerActivityService {
 
         activity.setStatus(ActivityStatus.CLOSED);
         ActivityEntity saved = activityRepository.save(activity);
+        if (saved.getActivityType() == ActivityType.ATTENDANCE) {
+            attendanceSessionService.closeOpenSessionsForActivity(saved.getClubId(), saved.getId(), manager.userId());
+        } else if (saved.getCompletionScoreRuleId() != null) {
+            activityScoreSettlementService.settle(
+                    saved.getId(),
+                    saved.getClubId(),
+                    saved.getTitle(),
+                    saved.getCompletionScoreRuleId(),
+                    manager.userId()
+            );
+        }
         auditService.create("MANAGER_ACTIVITY_CLOSED", manager.userId(), "ACTIVITY", String.valueOf(saved.getId()), "Club manager closed an activity");
         return toResponse(saved, club, registrationRepository.countByActivityIdAndStatus(activityId, RegistrationStatus.REGISTERED));
     }
@@ -215,6 +293,87 @@ public class ManagerActivityService {
         }
     }
 
+    private ActivityType resolveActivityType(String rawType) {
+        String normalized = trimToNull(rawType);
+        if (normalized == null) {
+            return ActivityType.NORMAL;
+        }
+        try {
+            return ActivityType.valueOf(normalized.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid activity type");
+        }
+    }
+
+    private AttendanceScope resolveAttendanceScope(ActivityType activityType, String rawScope) {
+        if (activityType != ActivityType.ATTENDANCE) {
+            return AttendanceScope.SELF;
+        }
+        String normalized = trimToNull(rawScope);
+        if (normalized == null) {
+            return AttendanceScope.SELF;
+        }
+        try {
+            return AttendanceScope.valueOf(normalized.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid attendance scope");
+        }
+    }
+
+    private ActivityRecurrenceType resolveRecurrenceType(ActivityType activityType, String rawType) {
+        if (activityType != ActivityType.ATTENDANCE) {
+            return ActivityRecurrenceType.NONE;
+        }
+        String normalized = trimToNull(rawType);
+        if (normalized == null) {
+            return ActivityRecurrenceType.NONE;
+        }
+        try {
+            ActivityRecurrenceType type = ActivityRecurrenceType.valueOf(normalized.toUpperCase(Locale.ROOT));
+            return type == null ? ActivityRecurrenceType.NONE : type;
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "invalid recurring type");
+        }
+    }
+
+    private String resolveRecurrenceDays(ActivityRecurrenceType recurringType, List<Integer> days) {
+        if (recurringType == null || recurringType == ActivityRecurrenceType.NONE) {
+            return null;
+        }
+        List<Integer> normalized = days == null
+                ? List.of()
+                : days.stream().filter(day -> day != null && day >= 1)
+                        .map(Integer::intValue)
+                        .distinct()
+                        .toList();
+        if (normalized.isEmpty()) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "recurring days are required for recurring activities");
+        }
+        int max = recurringType == ActivityRecurrenceType.WEEKLY ? 7 : 31;
+        boolean invalid = normalized.stream().anyMatch(day -> day > max);
+        if (invalid) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "recurring days out of range");
+        }
+        return ActivityRecurrence.formatDays(normalized);
+    }
+
+    private Long resolveAttendanceScoreRuleId(Long clubId, ActivityType activityType, Long scoreRuleId) {
+        if (activityType != ActivityType.ATTENDANCE) {
+            return null;
+        }
+        if (scoreRuleId == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "attendance score rule is required");
+        }
+        return attendanceSessionService.resolveAttendanceScoreRule(clubId, scoreRuleId).getId();
+    }
+
+    private Long resolveCompletionScoreRuleId(Long clubId, ActivityType activityType, Long scoreRuleId) {
+        if (activityType != ActivityType.NORMAL || scoreRuleId == null) {
+            return null;
+        }
+        return attendanceSessionService.resolveAttendanceScoreRule(clubId, scoreRuleId).getId();
+    }
+
     private String normalizeTitle(String title) {
         String normalized = trimToNull(title);
         if (normalized == null) {
@@ -258,6 +417,13 @@ public class ManagerActivityService {
                 activity.getEndTime(),
                 activity.getCapacity(),
                 activity.getStatus().name(),
+                activity.getActivityType().name(),
+                activity.isRegistrationApprovalRequired(),
+                activity.getAttendanceScoreRuleId(),
+                activity.getCompletionScoreRuleId(),
+                activity.getAttendanceScope().name(),
+                activity.getRecurringType().name(),
+                ActivityRecurrence.parseDays(activity.getRecurringDays()),
                 registrationCount,
                 activity.getCreatedAt(),
                 activity.getUpdatedAt()

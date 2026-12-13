@@ -193,7 +193,14 @@ public class ClubScoreBatchService {
             ));
         }
 
-        return new ClubScoreBatchOcrResponse(results, matchedCount, ambiguousCount, unmatchedCount, duplicateCount);
+        return new ClubScoreBatchOcrResponse(
+                results,
+                matchedCount,
+                ambiguousCount,
+                unmatchedCount,
+                duplicateCount,
+                roster.stream().map(this::toCandidate).toList()
+        );
     }
 
     private List<RosterMember> findByDisplayName(String normalizedLine, List<RosterMember> roster) {

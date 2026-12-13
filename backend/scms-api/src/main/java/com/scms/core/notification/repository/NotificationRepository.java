@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,15 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
     Optional<NotificationEntity> findByIdAndUserId(Long id, Long userId);
 
     long countByUserIdAndStatus(Long userId, NotificationStatus status);
+
+    @Modifying
+    @Query("""
+            update NotificationEntity n
+            set n.status = com.scms.core.notification.domain.NotificationStatus.READ
+            where n.userId = :userId
+              and n.status = com.scms.core.notification.domain.NotificationStatus.UNREAD
+            """)
+    int markAllReadByUserId(@Param("userId") Long userId);
 
     void deleteAllByUserId(Long userId);
 

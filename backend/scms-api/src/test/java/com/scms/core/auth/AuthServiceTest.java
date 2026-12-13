@@ -34,7 +34,14 @@ class AuthServiceTest {
         userRepository = mock(UserRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtService = mock(JwtService.class);
-        authService = new AuthService(userRepository, passwordEncoder, jwtService, mock(CurrentUserProvider.class));
+        authService = new AuthService(
+                userRepository,
+                passwordEncoder,
+                jwtService,
+                mock(CurrentUserProvider.class),
+                mock(com.scms.core.auth.service.LoginLockoutService.class),
+                mock(com.scms.core.auth.service.PasswordVaultService.class)
+        );
     }
 
     @Test

@@ -36,19 +36,22 @@ public class StudentService {
     private final PasswordEncoder passwordEncoder;
     private final StudentAvatarStorageService studentAvatarStorageService;
     private final StudentProfileCompletionService studentProfileCompletionService;
+    private final com.scms.core.auth.service.PasswordVaultService passwordVaultService;
 
     public StudentService(StudentInfoRepository studentInfoRepository,
                           UserRepository userRepository,
                           CurrentUserProvider currentUserProvider,
                           PasswordEncoder passwordEncoder,
                           StudentAvatarStorageService studentAvatarStorageService,
-                          StudentProfileCompletionService studentProfileCompletionService) {
+                          StudentProfileCompletionService studentProfileCompletionService,
+                          com.scms.core.auth.service.PasswordVaultService passwordVaultService) {
         this.studentInfoRepository = studentInfoRepository;
         this.userRepository = userRepository;
         this.currentUserProvider = currentUserProvider;
         this.passwordEncoder = passwordEncoder;
         this.studentAvatarStorageService = studentAvatarStorageService;
         this.studentProfileCompletionService = studentProfileCompletionService;
+        this.passwordVaultService = passwordVaultService;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +123,7 @@ public class StudentService {
 
         user.setPasswordHash(passwordEncoder.encode(nextPassword));
         userRepository.save(user);
+        passwordVaultService.save(user.getId(), nextPassword);
     }
 
     private StudentInfoEntity createEmptyInfo(Long userId) {

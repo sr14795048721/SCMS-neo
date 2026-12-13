@@ -4,9 +4,11 @@ import com.scms.core.club.dto.ClubMemberLabelUpdateRequest;
 import com.scms.core.club.dto.ManagerClubDetailResponse;
 import com.scms.core.club.dto.ManagerClubJoinRequestResponse;
 import com.scms.core.club.dto.ManagerClubMemberResponse;
+import com.scms.core.club.dto.ManagerMemberPasswordResetRequest;
 import com.scms.core.club.dto.ClubDutyMutationRequest;
 import com.scms.core.club.dto.ClubDutyResponse;
 import com.scms.core.club.dto.ClubMemberDutyUpdateRequest;
+import com.scms.core.club.dto.ClubMemberPermissionsUpdateRequest;
 import com.scms.core.club.dto.ManagerClubSummaryResponse;
 import com.scms.core.club.service.ClubDutyManagementService;
 import com.scms.core.club.service.ManagerClubService;
@@ -107,11 +109,33 @@ public class ManagerClubController {
         return responseFactory.success(null);
     }
 
+    @PatchMapping("/{clubId}/members/{studentUserId}/permissions")
+    public ApiResponse<ManagerClubMemberResponse> updateMemberPermissions(@PathVariable("clubId") Long clubId,
+                                                                          @PathVariable("studentUserId") Long studentUserId,
+                                                                          @Valid @RequestBody ClubMemberPermissionsUpdateRequest request) {
+        return responseFactory.success(managerClubService.updateMemberPermissions(clubId, studentUserId, request));
+    }
+
     @PatchMapping("/{clubId}/members/{studentUserId}/label")
     public ApiResponse<Void> updateMemberLabel(@PathVariable("clubId") Long clubId,
                                                @PathVariable("studentUserId") Long studentUserId,
                                                @Valid @RequestBody ClubMemberLabelUpdateRequest request) {
         managerClubService.updateMemberLabel(clubId, studentUserId, request);
+        return responseFactory.success(null);
+    }
+
+    @PostMapping("/{clubId}/members/{studentUserId}/password")
+    public ApiResponse<Void> resetMemberPassword(@PathVariable("clubId") Long clubId,
+                                                 @PathVariable("studentUserId") Long studentUserId,
+                                                 @Valid @RequestBody ManagerMemberPasswordResetRequest request) {
+        managerClubService.resetMemberPassword(clubId, studentUserId, request.newPassword());
+        return responseFactory.success(null);
+    }
+
+    @PostMapping("/{clubId}/members/{studentUserId}/login-unban")
+    public ApiResponse<Void> unbanMemberLogin(@PathVariable("clubId") Long clubId,
+                                              @PathVariable("studentUserId") Long studentUserId) {
+        managerClubService.unbanMemberLogin(clubId, studentUserId);
         return responseFactory.success(null);
     }
 

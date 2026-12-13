@@ -93,7 +93,10 @@ class ManagerClubServiceTest {
                 auditService,
                 notificationService,
                 clubDutySupport,
-                clubDutyAccessService
+                clubDutyAccessService,
+                mock(org.springframework.security.crypto.password.PasswordEncoder.class),
+                mock(com.scms.core.auth.service.LoginLockoutService.class),
+                mock(com.scms.core.auth.service.PasswordVaultService.class)
         );
 
         when(userRepository.findAllByIdInAndRole(any(), any())).thenReturn(List.of());

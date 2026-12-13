@@ -24,6 +24,8 @@ public final class PublicApiRequestMatchers {
             exact("POST", "/api/v1/telemetry/heartbeat"),
             exact("GET", "/api/v1/clubs"),
             exact("GET", "/api/v1/activities"),
+            prefix("GET", "/api/v1/attendance/sessions/"),
+            prefix("POST", "/api/v1/attendance/sessions/"),
             exact("GET", "/api/v1/home/recommended-clubs"),
             exact("GET", "/api/v1/public/home-banners"),
             prefix("GET", "/api/v1/public/home-banners/"),

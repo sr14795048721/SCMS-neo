@@ -34,9 +34,12 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      PORTAL_SSO_SECRET: ${PORTAL_SSO_SECRET:-}
       SCMS_JWT_ACCESS_EXPIRATION_MINUTES: ${SCMS_JWT_ACCESS_EXPIRATION_MINUTES:-120}
       SCMS_JWT_REFRESH_EXPIRATION_DAYS: ${SCMS_JWT_REFRESH_EXPIRATION_DAYS:-30}
       SCMS_AI_ENABLED: ${SCMS_AI_ENABLED:-true}
+      SCMS_AI_OCR_PROVIDER: ${SCMS_AI_OCR_PROVIDER:-siliconflow}
+      SCMS_AI_OCR_LOCAL_URL: ${SCMS_AI_OCR_LOCAL_URL:-http://127.0.0.1:18090/ocr}
       SCMS_AI_BASE_URL: ${SCMS_AI_BASE_URL:-https://api.siliconflow.cn}
       SCMS_AI_API_KEY: ${SCMS_AI_API_KEY:-}
       SCMS_AI_MODEL: ${SCMS_AI_MODEL:-Pro/deepseek-ai/DeepSeek-V3.1-Terminus}
@@ -74,6 +77,13 @@ services:
       - ./data/core-attendance-signatures:/app/data/attendance-signatures
     ports:
       - "18080:8080"
+    entrypoint: ["java", "-XX:+UseSerialGC", "-Xms128m", "-Xmx512m", "-jar", "/app/app.jar"]
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +106,12 @@ services:
       FEEDBACK_SMTP_TO: ${FEEDBACK_SMTP_TO:-}
     ports:
       - "10056:3001"
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
     depends_on:
       - api
 

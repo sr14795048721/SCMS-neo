@@ -51,7 +51,8 @@ class StudentServiceTest {
                 currentUserProvider,
                 passwordEncoder,
                 studentAvatarStorageService,
-                studentProfileCompletionService
+                studentProfileCompletionService,
+                mock(com.scms.core.auth.service.PasswordVaultService.class)
         );
 
         studentUser = new UserEntity();

@@ -29,6 +29,10 @@ public interface ScoreRecordRepository extends JpaRepository<ScoreRecordEntity, 
 
     List<ScoreRecordEntity> findAllByAttendanceSessionId(Long attendanceSessionId);
 
+    void deleteAllByActivityId(Long activityId);
+
+    List<ScoreRecordEntity> findAllByActivityId(Long activityId);
+
     @Modifying
     @Query("""
             delete from ScoreRecordEntity s

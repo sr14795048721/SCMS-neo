@@ -5,10 +5,12 @@ import com.scms.core.activity.domain.ActivityStatus;
 import com.scms.core.activity.repository.ActivityRepository;
 import com.scms.core.club.repository.ClubManagerBindingRepository;
 import com.scms.core.club.repository.ClubStudentMemberRepository;
+import com.scms.core.club.service.ClubDutyAccessService;
 import com.scms.core.common.exception.BusinessException;
 import com.scms.core.event.DomainEventPublisher;
 import com.scms.core.registration.domain.RegistrationEntity;
 import com.scms.core.registration.domain.RegistrationStatus;
+import com.scms.core.registration.dto.MyActivityRegistrationResponse;
 import com.scms.core.registration.repository.RegistrationRepository;
 import com.scms.core.registration.service.RegistrationService;
 import com.scms.core.security.AuthenticatedUser;
@@ -57,7 +59,8 @@ class RegistrationServiceTest {
                 currentUserProvider,
                 mock(DomainEventPublisher.class),
                 userRepository,
-                studentInfoRepository
+                studentInfoRepository,
+                mock(ClubDutyAccessService.class)
         );
     }
 
@@ -73,7 +76,10 @@ class RegistrationServiceTest {
         when(clubStudentMemberRepository.existsByStudentUserId(2L)).thenReturn(true);
         when(clubStudentMemberRepository.existsByClubIdAndStudentUserId(7L, 2L)).thenReturn(true);
         when(registrationRepository.findByActivityIdAndUserId(1L, 2L)).thenReturn(Optional.empty());
-        when(registrationRepository.countByActivityIdAndStatus(1L, RegistrationStatus.REGISTERED)).thenReturn(1L);
+        when(registrationRepository.countByActivityIdAndStatusIn(
+                1L,
+                List.of(RegistrationStatus.REGISTERED, RegistrationStatus.PENDING)
+        )).thenReturn(1L);
 
         assertThrows(BusinessException.class, () -> registrationService.register(1L));
     }
@@ -92,7 +98,7 @@ class RegistrationServiceTest {
     }
 
     @Test
-    void listMyRegisteredActivityIdsShouldReturnDistinctIds() {
+    void listMyRegistrationsShouldReturnDistinctEntries() {
         RegistrationEntity first = new RegistrationEntity();
         first.setActivityId(11L);
         first.setUserId(2L);
@@ -109,10 +115,18 @@ class RegistrationServiceTest {
         duplicate.setStatus(RegistrationStatus.REGISTERED);
 
         when(currentUserProvider.getRequiredUser()).thenReturn(new AuthenticatedUser(2L, "stu", UserRole.STUDENT));
-        when(registrationRepository.findByUserIdAndStatusOrderByCreatedAtDesc(2L, RegistrationStatus.REGISTERED))
-                .thenReturn(List.of(first, second, duplicate));
+        when(registrationRepository.findByUserIdAndStatusInOrderByCreatedAtDescIdDesc(
+                2L,
+                List.of(RegistrationStatus.REGISTERED, RegistrationStatus.PENDING)
+        )).thenReturn(List.of(first, second, duplicate));
 
-        assertEquals(List.of(11L, 12L), registrationService.listMyRegisteredActivityIds());
+        assertEquals(
+                List.of(
+                        new MyActivityRegistrationResponse(11L, "REGISTERED"),
+                        new MyActivityRegistrationResponse(12L, "REGISTERED")
+                ),
+                registrationService.listMyRegistrations()
+        );
     }
 
     @Test
@@ -171,8 +185,10 @@ class RegistrationServiceTest {
         when(activityRepository.findById(1L)).thenReturn(Optional.of(activity));
         when(clubStudentMemberRepository.existsByStudentUserId(2L)).thenReturn(true);
         when(clubStudentMemberRepository.existsByClubIdAndStudentUserId(7L, 2L)).thenReturn(true);
-        when(registrationRepository.findByActivityIdAndStatusOrderByCreatedAtDesc(1L, RegistrationStatus.REGISTERED))
-                .thenReturn(List.of(registration));
+        when(registrationRepository.findByActivityIdAndStatusInOrderByCreatedAtDescIdDesc(
+                1L,
+                List.of(RegistrationStatus.REGISTERED)
+        )).thenReturn(List.of(registration));
         when(userRepository.findAllByIdInAndRole(List.of(2L), UserRole.STUDENT)).thenReturn(List.of(user));
         when(studentInfoRepository.findAllByUserIdIn(List.of(2L))).thenReturn(List.of(studentInfo));
 

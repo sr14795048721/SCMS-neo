@@ -35,6 +35,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         if (PublicApiRequestMatchers.matches(request)) {
+            // Public endpoints allow anonymous access, but still resolve the identity
+            // when a bearer token is present so services can personalize responses.
+            String publicToken = JwtService.extractBearerToken(request.getHeader(HttpHeaders.AUTHORIZATION));
+            if (publicToken != null) {
+                try {
+                    JwtTokenClaims claims = jwtService.parseAccessToken(publicToken);
+                    AuthenticatedUser principal = new AuthenticatedUser(claims.userId(), claims.username(), claims.role());
+                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            principal,
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + claims.role().name()))
+                    );
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                } catch (RuntimeException ignored) {
+                    SecurityContextHolder.clearContext();
+                }
+            }
             filterChain.doFilter(request, response);
             return;
         }

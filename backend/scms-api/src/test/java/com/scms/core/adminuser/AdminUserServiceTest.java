@@ -141,7 +141,8 @@ class AdminUserServiceTest {
                 notificationService,
                 auditService,
                 adminStudentExcelService,
-                transactionManager
+                transactionManager,
+                mock(com.scms.core.auth.service.PasswordVaultService.class)
         );
 
         TransactionStatus transactionStatus = new SimpleTransactionStatus();

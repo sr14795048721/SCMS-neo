@@ -30,6 +30,9 @@ public class ScoreRecordEntity {
     @Column(name = "attendance_session_id")
     private Long attendanceSessionId;
 
+    @Column(name = "activity_id")
+    private Long activityId;
+
     @Column(name = "score_delta", nullable = false)
     private int scoreDelta;
 
@@ -81,6 +84,14 @@ public class ScoreRecordEntity {
 
     public void setAttendanceSessionId(Long attendanceSessionId) {
         this.attendanceSessionId = attendanceSessionId;
+    }
+
+    public Long getActivityId() {
+        return activityId;
+    }
+
+    public void setActivityId(Long activityId) {
+        this.activityId = activityId;
     }
 
     public int getScoreDelta() {

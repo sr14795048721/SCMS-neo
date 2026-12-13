@@ -44,6 +44,12 @@ public class ClubStudentMemberEntity {
     @Column(name = "duty_id")
     private Long dutyId;
 
+    /**
+     * 成员个人附加权限（逗号分隔），与职务权限合并后生效。
+     */
+    @Column(name = "extra_permissions", length = 200)
+    private String extraPermissions;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -94,6 +100,14 @@ public class ClubStudentMemberEntity {
 
     public void setDutyId(Long dutyId) {
         this.dutyId = dutyId;
+    }
+
+    public String getExtraPermissions() {
+        return extraPermissions;
+    }
+
+    public void setExtraPermissions(String extraPermissions) {
+        this.extraPermissions = extraPermissions;
     }
 
     public Instant getCreatedAt() {

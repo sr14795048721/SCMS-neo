@@ -90,6 +90,28 @@ public class StudentActivityService {
     }
 
     @Transactional
+    public ActivityResponse create(AdminActivityMutationRequest request) {
+        AuthenticatedUser student = requireStudent();
+        requireManageableClub(request.clubId());
+        validateMutationRequest(request, 0L, false);
+
+        com.scms.core.activity.domain.ActivityEntity entity = new com.scms.core.activity.domain.ActivityEntity();
+        entity.setClubId(request.clubId());
+        entity.setTitle(normalizeTitle(request.title()));
+        entity.setDescription(trimToNull(request.description()));
+        entity.setLocation(trimToNull(request.location()));
+        entity.setStartTime(request.startTime());
+        entity.setEndTime(request.endTime());
+        entity.setCapacity(request.capacity());
+        entity.setActivityType(com.scms.core.activity.domain.ActivityType.NORMAL);
+        entity.setRegistrationApprovalRequired(Boolean.TRUE.equals(request.registrationApprovalRequired()));
+        entity.setStatus(com.scms.core.activity.domain.ActivityStatus.PUBLISHED);
+        entity.setCreatedBy(student.userId());
+
+        return toResponse(activityRepository.save(entity));
+    }
+
+    @Transactional
     public ActivityResponse update(Long activityId, AdminActivityMutationRequest request) {
         com.scms.core.activity.domain.ActivityEntity activity = activityRepository.findByIdForUpdate(activityId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "activity not found"));
@@ -120,7 +142,14 @@ public class StudentActivityService {
         if (requestClubId == null || !requestClubId.equals(activity.getClubId())) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "student cannot change activity club");
         }
-        clubDutyAccessService.requirePermission(activity.getClubId(), ClubDutyPermission.ACTIVITY_MANAGEMENT);
+        requireManageableClub(requestClubId);
+    }
+
+    private void requireManageableClub(Long clubId) {
+        if (clubId == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "clubId is required");
+        }
+        clubDutyAccessService.requirePermission(clubId, ClubDutyPermission.ACTIVITY_MANAGEMENT);
     }
 
     private void validateMutationRequest(AdminActivityMutationRequest request, long registeredCount, boolean published) {
@@ -166,6 +195,11 @@ public class StudentActivityService {
                 entity.getEndTime(),
                 entity.getCapacity(),
                 entity.getStatus().name(),
+                entity.getActivityType().name(),
+                entity.isRegistrationApprovalRequired(),
+                entity.getAttendanceScoreRuleId(),
+                entity.getRecurringType().name(),
+                com.scms.core.activity.domain.ActivityRecurrence.parseDays(entity.getRecurringDays()),
                 entity.getCreatedBy(),
                 entity.getCreatedAt(),
                 openAttendanceShareToken

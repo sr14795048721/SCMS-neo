@@ -14,6 +14,9 @@ public record ManagerClubMemberResponse(
         Long dutyId,
         String dutyName,
         java.util.List<String> dutyPermissions,
-        Instant joinedAt
+        java.util.List<String> extraPermissions,
+        Instant joinedAt,
+        String revealedPassword,
+        boolean loginLocked
 ) {
 }

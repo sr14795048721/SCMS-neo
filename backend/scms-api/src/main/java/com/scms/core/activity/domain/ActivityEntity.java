@@ -37,6 +37,33 @@ public class ActivityEntity {
     @Column(nullable = false, length = 32)
     private ActivityStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "activity_type", nullable = false, length = 32)
+    private ActivityType activityType = ActivityType.NORMAL;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "attendance_scope", nullable = false, length = 32)
+    private AttendanceScope attendanceScope = AttendanceScope.SELF;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recurring_type", nullable = false, length = 20)
+    private ActivityRecurrenceType recurringType = ActivityRecurrenceType.NONE;
+
+    /**
+     * 周期开放日，逗号分隔数字：WEEKLY 为 1-7（周一=1），MONTHLY 为 1-31。
+     */
+    @Column(name = "recurring_days", length = 100)
+    private String recurringDays;
+
+    @Column(name = "attendance_score_rule_id")
+    private Long attendanceScoreRuleId;
+
+    @Column(name = "registration_approval_required", nullable = false)
+    private boolean registrationApprovalRequired = false;
+
+    @Column(name = "completion_score_rule_id")
+    private Long completionScoreRuleId;
+
     @Column(name = "created_by", nullable = false)
     private Long createdBy;
 
@@ -49,6 +76,12 @@ public class ActivityEntity {
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
+        if (this.activityType == null) {
+            this.activityType = ActivityType.NORMAL;
+        }
+        if (this.attendanceScope == null) {
+            this.attendanceScope = AttendanceScope.SELF;
+        }
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -124,6 +157,62 @@ public class ActivityEntity {
 
     public void setStatus(ActivityStatus status) {
         this.status = status;
+    }
+
+    public ActivityType getActivityType() {
+        return activityType;
+    }
+
+    public void setActivityType(ActivityType activityType) {
+        this.activityType = activityType;
+    }
+
+    public AttendanceScope getAttendanceScope() {
+        return attendanceScope;
+    }
+
+    public void setAttendanceScope(AttendanceScope attendanceScope) {
+        this.attendanceScope = attendanceScope;
+    }
+
+    public ActivityRecurrenceType getRecurringType() {
+        return recurringType;
+    }
+
+    public void setRecurringType(ActivityRecurrenceType recurringType) {
+        this.recurringType = recurringType;
+    }
+
+    public String getRecurringDays() {
+        return recurringDays;
+    }
+
+    public void setRecurringDays(String recurringDays) {
+        this.recurringDays = recurringDays;
+    }
+
+    public Long getAttendanceScoreRuleId() {
+        return attendanceScoreRuleId;
+    }
+
+    public void setAttendanceScoreRuleId(Long attendanceScoreRuleId) {
+        this.attendanceScoreRuleId = attendanceScoreRuleId;
+    }
+
+    public boolean isRegistrationApprovalRequired() {
+        return registrationApprovalRequired;
+    }
+
+    public void setRegistrationApprovalRequired(boolean registrationApprovalRequired) {
+        this.registrationApprovalRequired = registrationApprovalRequired;
+    }
+
+    public Long getCompletionScoreRuleId() {
+        return completionScoreRuleId;
+    }
+
+    public void setCompletionScoreRuleId(Long completionScoreRuleId) {
+        this.completionScoreRuleId = completionScoreRuleId;
     }
 
     public Long getCreatedBy() {

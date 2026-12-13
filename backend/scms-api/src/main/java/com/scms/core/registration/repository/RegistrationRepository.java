@@ -23,7 +23,13 @@ public interface RegistrationRepository extends JpaRepository<RegistrationEntity
 
     List<RegistrationEntity> findByActivityIdAndStatusOrderByCreatedAtDesc(Long activityId, RegistrationStatus status);
 
+    List<RegistrationEntity> findByActivityIdAndStatusInOrderByCreatedAtDescIdDesc(Long activityId, Collection<RegistrationStatus> statuses);
+
+    long countByActivityIdAndStatusIn(Long activityId, Collection<RegistrationStatus> statuses);
+
     List<RegistrationEntity> findByUserIdAndStatusOrderByCreatedAtDesc(Long userId, RegistrationStatus status);
+
+    List<RegistrationEntity> findByUserIdAndStatusInOrderByCreatedAtDescIdDesc(Long userId, Collection<RegistrationStatus> statuses);
 
     @Query("""
             select r.activityId as activityId, count(r.id) as registrationCount

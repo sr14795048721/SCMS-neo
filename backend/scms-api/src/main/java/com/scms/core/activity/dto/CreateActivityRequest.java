@@ -25,6 +25,9 @@ public record CreateActivityRequest(
         @Future(message = "endTime must be in the future")
         Instant endTime,
         @Min(value = 1, message = "capacity must be greater than 0")
-        int capacity
+        int capacity,
+        @Size(max = 32, message = "activityType too long")
+        String activityType,
+        Long attendanceScoreRuleId
 ) {
 }
