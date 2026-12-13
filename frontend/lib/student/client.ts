@@ -81,6 +81,17 @@ export async function fetchStudentActivitiesRequest() {
   });
 }
 
+export async function createStudentActivityRequest(payload: StudentActivityMutationPayload) {
+  return authorizedFetch("/api/student/activities", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+}
+
 export async function updateStudentActivityRequest(activityId: number, payload: StudentActivityMutationPayload) {
   return authorizedFetch(`/api/student/activities/${activityId}`, {
     method: "PATCH",

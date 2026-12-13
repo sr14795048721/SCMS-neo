@@ -50,39 +50,6 @@ export type CadreScoreRanking = {
   score: number;
 };
 
-export type CadreAttendanceSummary = {
-  sessionId: number;
-  clubId: number;
-  title: string;
-  scoreRuleId: number;
-  scoreRuleName: string;
-  scoreDelta: number;
-  status: string;
-  shareToken: string;
-  totalMembers: number;
-  checkedInCount: number;
-  settledCount: number;
-  startedAt?: string | null;
-  endsAt?: string | null;
-  endedAt?: string | null;
-  settledAt?: string | null;
-};
-
-export type CadreAttendanceMember = {
-  studentUserId: number;
-  displayName: string;
-  grade: string;
-  className: string;
-  status: string;
-  checkInAt?: string | null;
-  settled: boolean;
-};
-
-export type CadreAttendanceDetail = {
-  session: CadreAttendanceSummary;
-  members: CadreAttendanceMember[];
-};
-
 type ProxyResponse<T> = {
   success?: boolean;
   data?: T;
@@ -201,6 +168,7 @@ export type CadreScoreBatchOcrResult = {
   ambiguousCount: number;
   unmatchedCount: number;
   duplicateCount: number;
+  roster: CadreScoreBatchCandidate[];
 };
 
 export type CadreScoreBatchApplyFailure = {
@@ -237,27 +205,4 @@ export function applyCadreScoreBatchRequest(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
-}
-
-export function fetchCadreAttendanceSessionsRequest(clubId: number) {
-  return call<CadreAttendanceSummary[]>(`${base(clubId)}/attendance-sessions`);
-}
-
-export function createCadreAttendanceSessionRequest(
-  clubId: number,
-  payload: { title: string; scoreRuleId: number; endsAt: string | null; activityId?: number | null }
-) {
-  return call<CadreAttendanceDetail>(`${base(clubId)}/attendance-sessions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-}
-
-export function fetchCadreAttendanceSessionDetailRequest(clubId: number, sessionId: number) {
-  return call<CadreAttendanceDetail>(`${base(clubId)}/attendance-sessions/${sessionId}`);
-}
-
-export function endCadreAttendanceSessionRequest(clubId: number, sessionId: number) {
-  return call<CadreAttendanceDetail>(`${base(clubId)}/attendance-sessions/${sessionId}/end`, { method: "POST" });
 }

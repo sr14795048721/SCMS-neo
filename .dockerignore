@@ -1,0 +1,13 @@
+# 控制 docker build context 体积（compose web 服务 context 为仓库根目录）
+backend
+兼容项目
+data
+deploy
+.git
+.github
+**/node_modules
+frontend/.next/cache
+frontend/tsconfig.tsbuildinfo
+**/*.log
+**/.env
+**/.env.local

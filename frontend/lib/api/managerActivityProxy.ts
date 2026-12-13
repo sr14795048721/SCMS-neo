@@ -25,6 +25,13 @@ type BackendActivity = {
   endTime?: string | null;
   capacity?: number;
   status?: string;
+  activityType?: string;
+  registrationApprovalRequired?: boolean;
+  attendanceScoreRuleId?: number | null;
+  completionScoreRuleId?: number | null;
+  attendanceScope?: string;
+  recurringType?: string;
+  recurringDays?: number[] | null;
   registrationCount?: number;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -48,6 +55,17 @@ function normalizeActivity(item?: BackendActivity | null) {
     endTime: item?.endTime ? String(item.endTime) : null,
     capacity: Number(item?.capacity || 0),
     status: String(item?.status || ""),
+    activityType: item?.activityType === "ATTENDANCE" ? "ATTENDANCE" : "NORMAL",
+    registrationApprovalRequired: Boolean(item?.registrationApprovalRequired),
+    attendanceScoreRuleId: item?.attendanceScoreRuleId ? Number(item.attendanceScoreRuleId) : null,
+    completionScoreRuleId: item?.completionScoreRuleId ? Number(item.completionScoreRuleId) : null,
+    attendanceScope:
+      item?.attendanceScope === "CLUB_OPEN" || item?.attendanceScope === "PUBLIC"
+        ? item.attendanceScope
+        : "SELF",
+    recurringType:
+      item?.recurringType === "WEEKLY" || item?.recurringType === "MONTHLY" ? item.recurringType : "NONE",
+    recurringDays: Array.isArray(item?.recurringDays) ? item.recurringDays.map(Number) : [],
     registrationCount: Number(item?.registrationCount || 0),
     createdAt: item?.createdAt ? String(item.createdAt) : null,
     updatedAt: item?.updatedAt ? String(item.updatedAt) : null

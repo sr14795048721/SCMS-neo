@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PaginationBar } from "../common/PaginationBar";
 import { PortalShell } from "../portal/PortalShell";
@@ -22,7 +22,8 @@ import {
   fetchManagerClubDutiesRequest,
   fetchManagerClubMembersRequest,
   updateManagerClubDutyRequest,
-  updateManagerClubMemberDutyRequest
+  updateManagerClubMemberDutyRequest,
+  updateManagerClubMemberPermissionsRequest
 } from "../../lib/manager/clubClient";
 import { useManagerPortalState } from "../../lib/manager/useManagerPortalState";
 import shellStyles from "../../styles/teacherShell.module.css";
@@ -76,6 +77,9 @@ export function TeacherClubPositionsPage({ clubId }: { clubId: number }) {
   const [deletingDutyId, setDeletingDutyId] = useState<number | null>(null);
   const [editingDutyId, setEditingDutyId] = useState<number | null>(null);
   const [dutyForm, setDutyForm] = useState<DutyFormState>(EMPTY_FORM);
+  const [permissionEditorUserId, setPermissionEditorUserId] = useState<number | null>(null);
+  const [permissionDraft, setPermissionDraft] = useState<ClubDutyPermission[]>([]);
+  const [savingPermissionsUserId, setSavingPermissionsUserId] = useState<number | null>(null);
   const pagedMembers = useMemo(() => paginateItems(members, memberPage, 8), [memberPage, members]);
   const permissionItems = useMemo(
     () =>
@@ -337,56 +341,145 @@ export function TeacherClubPositionsPage({ clubId }: { clubId: number }) {
                       <th>{t("positions.columns.student")}</th>
                       <th>{t("positions.columns.currentRole")}</th>
                       <th>{t("positions.columns.targetRole")}</th>
+                      <th>{t("positions.columns.extraPermissions")}</th>
                       <th>{t("positions.columns.action")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pagedMembers.items.map((member) => {
                       const currentDraft = draftDutyIds[member.userId] ?? stringifyDutyId(member.dutyId);
+                      const permissionEditorOpen = permissionEditorUserId === member.userId;
                       return (
-                        <tr key={member.userId}>
-                          <td>
-                            <strong>{member.displayName || t("common.nameFallback")}</strong>
-                          </td>
-                          <td>
-                            <span className={styles.statusNeutral}>
-                              {member.dutyName || t("positions.noAssignedDuty")}
-                            </span>
-                          </td>
-                          <td>
-                            <select
-                              value={currentDraft}
-                              onChange={(event) =>
-                                setDraftDutyIds((prev) => ({
-                                  ...prev,
-                                  [member.userId]: event.target.value
-                                }))
-                              }
-                            >
-                              <option value="">{t("positions.noAssignedDuty")}</option>
-                              {duties.map((duty) => (
-                                <option key={duty.id} value={String(duty.id)}>
-                                  {duty.name}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className={styles.actionCell}>
-                            <button
-                              type="button"
-                              className={`${styles.primaryButton} ${styles.compactActionButton}`}
-                              disabled={
-                                savingUserId === member.userId ||
-                                currentDraft === stringifyDutyId(member.dutyId)
-                              }
-                              onClick={() => {
-                                void handleSaveMemberDuty(member.userId);
-                              }}
-                            >
-                              {savingUserId === member.userId ? t("positions.saving") : t("positions.save")}
-                            </button>
-                          </td>
-                        </tr>
+                        <Fragment key={member.userId}>
+                          <tr key={member.userId}>
+                            <td>
+                              <strong>{member.displayName || t("common.nameFallback")}</strong>
+                            </td>
+                            <td>
+                              <span className={styles.statusNeutral}>
+                                {member.dutyName || t("positions.noAssignedDuty")}
+                              </span>
+                            </td>
+                            <td>
+                              <select
+                                value={currentDraft}
+                                onChange={(event) =>
+                                  setDraftDutyIds((prev) => ({
+                                    ...prev,
+                                    [member.userId]: event.target.value
+                                  }))
+                                }
+                              >
+                                <option value="">{t("positions.noAssignedDuty")}</option>
+                                {duties.map((duty) => (
+                                  <option key={duty.id} value={String(duty.id)}>
+                                    {duty.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              {member.extraPermissions.length ? (
+                                <div className={styles.permissionList}>
+                                  {member.extraPermissions.map((permission) => (
+                                    <span key={permission} className={styles.permissionChip}>
+                                      {t(`positions.permissions.${permission}.label`)}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className={styles.permissionChipMuted}>
+                                  {t("positions.noExtraPermissions")}
+                                </span>
+                              )}
+                            </td>
+                            <td className={styles.actionCell}>
+                              <button
+                                type="button"
+                                className={`${styles.secondaryButton} ${styles.compactActionButton}`}
+                                onClick={() => {
+                                  if (permissionEditorOpen) {
+                                    setPermissionEditorUserId(null);
+                                    return;
+                                  }
+                                  setPermissionEditorUserId(member.userId);
+                                  setPermissionDraft([...member.extraPermissions]);
+                                }}
+                              >
+                                <i className="fas fa-user-gear" />
+                                {permissionEditorOpen ? t("positions.permissionsCollapse") : t("positions.permissionsEdit")}
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.primaryButton} ${styles.compactActionButton}`}
+                                disabled={
+                                  savingUserId === member.userId ||
+                                  currentDraft === stringifyDutyId(member.dutyId)
+                                }
+                                onClick={() => {
+                                  void handleSaveMemberDuty(member.userId);
+                                }}
+                              >
+                                {savingUserId === member.userId ? t("positions.saving") : t("positions.save")}
+                              </button>
+                            </td>
+                          </tr>
+                          {permissionEditorOpen ? (
+                            <tr>
+                              <td colSpan={5}>
+                                <div className={styles.permissionList}>
+                                  {permissionItems.map((item) => {
+                                    const checked = permissionDraft.includes(item.permission);
+                                    return (
+                                      <label key={item.permission} className={styles.dutyCard}>
+                                        <div className={styles.dutyCardHead}>
+                                          <div>
+                                            <h4 className={styles.clubTitle}>{item.label}</h4>
+                                            <p className={styles.clubDescription}>{item.description}</p>
+                                          </div>
+                                          <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={() =>
+                                              setPermissionDraft((prev) =>
+                                                prev.includes(item.permission)
+                                                  ? prev.filter((permission) => permission !== item.permission)
+                                                  : [...prev, item.permission]
+                                              )
+                                            }
+                                          />
+                                        </div>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                                <div className={styles.inlineActions}>
+                                  <button
+                                    type="button"
+                                    className={styles.primaryButton}
+                                    disabled={savingPermissionsUserId === member.userId}
+                                    onClick={() => {
+                                      void handleSaveMemberPermissions(member.userId);
+                                    }}
+                                  >
+                                    <i className="fas fa-floppy-disk" />
+                                    {savingPermissionsUserId === member.userId
+                                      ? t("positions.saving")
+                                      : t("positions.permissionsSave")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={styles.secondaryButton}
+                                    disabled={savingPermissionsUserId === member.userId}
+                                    onClick={() => setPermissionEditorUserId(null)}
+                                  >
+                                    {t("positions.permissionsCancel")}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -575,6 +668,38 @@ export function TeacherClubPositionsPage({ clubId }: { clubId: number }) {
       await loadData();
     } finally {
       setSavingUserId(null);
+    }
+  }
+
+  async function handleSaveMemberPermissions(userId: number) {
+    setSavingPermissionsUserId(userId);
+    try {
+      const response = await updateManagerClubMemberPermissionsRequest(clubId, userId, permissionDraft);
+
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse<ManagerClubMember> | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("positions.saveFailed"));
+        return;
+      }
+
+      notify.success(t("positions.memberPermissionsSaved"));
+      if (result.data) {
+        const updated = result.data;
+        setMembers((prev) => prev.map((member) => (member.userId === userId ? updated : member)));
+      }
+      setPermissionEditorUserId(null);
+    } finally {
+      setSavingPermissionsUserId(null);
     }
   }
 

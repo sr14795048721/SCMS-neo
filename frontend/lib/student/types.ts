@@ -43,6 +43,11 @@ export type StudentActivityItem = {
   endTime: string | null;
   capacity: number;
   status: string;
+  activityType?: "NORMAL" | "ATTENDANCE";
+  registrationApprovalRequired?: boolean;
+  attendanceScoreRuleId?: number | null;
+  recurringType?: "NONE" | "WEEKLY" | "MONTHLY";
+  recurringDays?: number[];
   createdBy: number;
   createdAt: string | null;
   openAttendanceShareToken?: string | null;

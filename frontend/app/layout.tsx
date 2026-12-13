@@ -28,7 +28,8 @@ const INITIAL_NAMESPACES: I18nNamespace[] = [
   "studentActivities",
   "studentClubCadre",
   "studentScoreRewards",
-  "studentProfile"
+  "studentProfile",
+  "lab"
 ];
 
 export async function generateMetadata(): Promise<Metadata> {

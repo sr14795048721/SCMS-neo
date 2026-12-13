@@ -1,0 +1,121 @@
+{
+  "boards": [
+    {
+      "id": "uno",
+      "name": "Arduino UNO",
+      "tagline": "最经典的入门板卡，数字与模拟引脚一应俱全。",
+      "accent": "#2f8f6b",
+      "pins": [
+        { "id": "D0", "label": "D0", "type": "digital", "note": "串口 RX，程序下载时占用，建议避开" },
+        { "id": "D1", "label": "D1", "type": "digital", "note": "串口 TX，程序下载时占用，建议避开" },
+        { "id": "D2", "label": "D2", "type": "digital", "note": "外接按键输入" },
+        { "id": "D8", "label": "D8", "type": "digital", "note": "外接 LED" },
+        { "id": "D9", "label": "D9", "type": "pwm", "note": "PWM 调光" },
+        { "id": "D13", "label": "D13", "type": "digital", "note": "板载 LED" },
+        { "id": "A0", "label": "A0", "type": "analog", "note": "电位器输入" },
+        { "id": "5V", "label": "5V", "type": "power", "note": "5 伏输出" },
+        { "id": "GND", "label": "GND", "type": "power", "note": "接地" }
+      ],
+      "parts": [
+        {
+          "id": "led13",
+          "mesh": "LED_BUILTIN",
+          "label": "板载 LED",
+          "desc": "接在 D13 上的一颗小灯，是 Arduino 世界的“你好，世界”。写 HIGH 亮，写 LOW 灭。",
+          "pins": ["D13"],
+          "lessons": ["u1", "u2", "u4", "u6"]
+        },
+        {
+          "id": "led8",
+          "mesh": "LED_D8",
+          "label": "外接 LED",
+          "desc": "通过限流电阻接到 D8。 LED 长脚接信号、短脚接地，千万别省掉电阻。",
+          "pins": ["D8"],
+          "lessons": ["u3"]
+        },
+        {
+          "id": "btn",
+          "mesh": "BTN_D2",
+          "label": "外接按键",
+          "desc": "按下时 D2 读到 LOW（0），松开由内部上拉托成 HIGH（1）。所以程序要用 INPUT_PULLUP 并判断 state == 0。",
+          "pins": ["D2"],
+          "interactive": "press",
+          "lessons": ["u4"]
+        },
+        {
+          "id": "pot",
+          "mesh": "POT_A0",
+          "label": "电位器",
+          "desc": "转动旋钮改变 A0 上的电压，analogRead 会返回 0 到 1023 之间的数值。",
+          "pins": ["A0"],
+          "interactive": "turn",
+          "lessons": ["u5"]
+        },
+        {
+          "id": "buzzer",
+          "mesh": "BUZZ_D9",
+          "label": "蜂鸣器",
+          "desc": "接在 D9 上，通电就会发出声音。改变振荡频率可以奏出不同音高。",
+          "pins": ["D9"],
+          "lessons": ["u6"]
+        },
+        {
+          "id": "usb",
+          "mesh": "USB_PORT",
+          "label": "USB 接口",
+          "desc": "连接电脑供电、烧录程序，也能通过串口监视器跟程序对话。",
+          "pins": [],
+          "lessons": ["u1", "u6"]
+        },
+        {
+          "id": "chip",
+          "mesh": "ATMEGA328P",
+          "label": "主控芯片",
+          "desc": "ATmega328P 是 UNO 的大脑，你写的 setup 和 loop 就住在里面。",
+          "pins": [],
+          "lessons": ["u1"]
+        }
+      ]
+    },
+    {
+      "id": "kzb",
+      "name": "掌控板",
+      "tagline": "为课堂而生的国产板卡，板载 RGB 灯、按键与显示屏。",
+      "accent": "#c26a1b",
+      "pins": [
+        { "id": "P7", "label": "P7", "type": "digital", "note": "RGB 灯数据脚" },
+        { "id": "GPIO39", "label": "GPIO39", "type": "digital", "note": "按键 A" },
+        { "id": "P0", "label": "P0", "type": "digital", "note": "通用输入输出" },
+        { "id": "3V3", "label": "3V3", "type": "power", "note": "3.3 伏输出" },
+        { "id": "GND", "label": "GND", "type": "power", "note": "接地" }
+      ],
+      "parts": [
+        {
+          "id": "rgb",
+          "mesh": "RGB_LED",
+          "label": "RGB 灯",
+          "desc": "一颗灯显示 1600 万色，仅占一根数据脚。用 rgbWrite 指定红绿蓝分量。",
+          "pins": ["P7"],
+          "lessons": ["k1", "k2"]
+        },
+        {
+          "id": "btnA",
+          "mesh": "BTN_A",
+          "label": "按键 A",
+          "desc": "掌控板正面的按键 A，按下时 GPIO39 读到 LOW（0），松开为 HIGH（1）。板载按键是低电平有效。",
+          "pins": ["GPIO39"],
+          "interactive": "press",
+          "lessons": ["k2"]
+        },
+        {
+          "id": "screen",
+          "mesh": "OLED",
+          "label": "OLED 屏",
+          "desc": "1.3 英寸小屏，可以显示数值与简易图形，用来做调试输出很直观。",
+          "pins": [],
+          "lessons": ["k1"]
+        }
+      ]
+    }
+  ]
+}

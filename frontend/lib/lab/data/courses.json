@@ -1,0 +1,403 @@
+{
+  "courses": [
+    {
+      "id": "u1",
+      "board": "uno",
+      "title": "认识你的第一块板卡",
+      "summary": "先不带代码，转一转板卡、点一点引脚，看灯自己亮起来。",
+      "level": "入门",
+      "minutes": 8,
+      "components": ["led"],
+      "sim": {
+        "tier": 0,
+        "circuit": "led-d13",
+        "parts": [
+          { "type": "led", "pin": "D13", "label": "板载 LED" },
+          { "type": "screen", "label": "状态提示" }
+        ]
+      },
+      "steps": [
+        { "say": "拖动左上角的板卡，把它转一圈，找到 USB 接口和芯片。", "expect": "manual", "auto_check": false, "hint": "按住板卡拖动即可旋转，滚轮可以缩放。" },
+        { "say": "点击板载 LED，读一读它的说明：它接在哪一个引脚？", "expect": "manual", "auto_check": false, "hint": "灯珠在板卡右上角，点击后会弹出元件说明卡。", "focus": "board" },
+        { "say": "点击“运行”，观察 D13 上的灯按节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "在右下角点击“运行”，右上角舞台里的灯会亮灭。" }
+      ],
+      "wiring": [["板载 LED", "D13", "无需外接"]],
+      "code_explain": [
+        {
+          "lines": [1, 3],
+          "title": "setup：上电只跑一次",
+          "text": "pinMode(13, OUTPUT) 把 13 号引脚设为输出模式——板载 LED 就接在这里。setup 里的代码只在板子上电或复位后运行一次。"
+        },
+        {
+          "lines": [6, 7],
+          "title": "点亮，然后等一等",
+          "text": "digitalWrite(13, HIGH) 输出高电平点亮 LED；delay(500) 让程序停 500 毫秒。单位是毫秒，1000 才等于 1 秒。"
+        },
+        {
+          "lines": [8, 9],
+          "title": "熄灭，再等一等",
+          "text": "digitalWrite(13, LOW) 输出低电平熄灭 LED，再 delay(500)。loop 会永远循环这四行，于是灯一闪一闪。"
+        }
+      ],
+      "preview": {
+        "desc": "运行后板载 LED 以 1 秒为周期闪烁：亮 500 毫秒、灭 500 毫秒。把 delay 的数字改小，闪得更快。",
+        "serial": []
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n",
+      "quiz": [
+        { "q": "UNO 板载 LED 接在哪个引脚？", "options": ["D2", "D13", "A0"], "answer": 1 }
+      ],
+      "teaching_notes": "先让学生建立“程序 → 引脚 → 硬件表现”的因果感，不急着讲语法。板卡可以拖动旋转，点击元件看说明。",
+      "i18n": { "en": { "title": "Meet your first board", "summary": "Rotate the board and watch the built-in LED blink." } }
+    },
+    {
+      "id": "u2",
+      "board": "uno",
+      "title": "第一个电路：LED 闪烁",
+      "summary": "写下第一行控制硬件的代码，让 LED 按你的节奏闪烁。",
+      "level": "入门",
+      "minutes": 15,
+      "components": ["led"],
+      "sim": {
+        "tier": 1,
+        "circuit": "led-d13",
+        "parts": [{ "type": "led", "pin": "D13", "label": "板载 LED" }]
+      },
+      "steps": [
+        { "say": "点击运行，观察灯是否按 500 毫秒节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "运行时观察右上角的 LED，它在亮灭之间切换。" },
+        { "say": "把代码里的 delay(500) 改成 delay(200)，再运行一次。", "expect": "code_edit:delay(200)", "auto_check": true, "hint": "有两处 delay(500)，把其中一处改成 200 就能看到节奏变快。" },
+        { "say": "说出 setup 和 loop 各自负责什么，然后完成本课。", "expect": "manual", "auto_check": false }
+      ],
+      "wiring": [["板载LED", "D13", "无需外接"]],
+      "code_explain": [
+        {
+          "lines": [1, 3],
+          "title": "setup：设置输出脚",
+          "text": "和上一课一样，pinMode(13, OUTPUT) 把 13 号脚设为输出。板载 LED 亮不亮，完全由写进 13 号脚的电平决定。"
+        },
+        {
+          "lines": [6, 9],
+          "title": "一个循环 = 一个闪烁周期",
+          "text": "HIGH → delay → LOW → delay，四行构成一个完整周期。loop 不停重复，灯就持续闪烁。"
+        },
+        {
+          "lines": [7, 9],
+          "title": "节奏在你手里",
+          "text": "把两个 delay(500) 都改成 delay(200)，闪烁明显变快。改完不用保存，仿真会自动用新代码重跑。"
+        }
+      ],
+      "preview": {
+        "desc": "LED 按代码设定的节奏闪烁：亮 0.5 秒、灭 0.5 秒。修改 delay 后立即生效。",
+        "serial": []
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n",
+      "quiz": [
+        { "q": "loop() 里的代码会执行几次？", "options": ["1 次", "无限次", "10 次"], "answer": 1 },
+        { "q": "digitalWrite(13, LOW) 会让板载 LED 怎样？", "options": ["变亮", "熄灭", "闪烁"], "answer": 1 }
+      ],
+      "teaching_notes": "先让学生猜 delay 改小会怎样，再运行验证。setup 只跑一次，loop 反复跑，这是 Arduino 的心跳。",
+      "i18n": { "en": { "title": "Blink an LED", "summary": "Write your first lines of code and make the onboard LED blink." } }
+    },
+    {
+      "id": "u3",
+      "board": "uno",
+      "title": "外接 LED 与限流电阻",
+      "summary": "从板载走向外接电路，理解为什么 LED 必须串电阻。",
+      "level": "基础",
+      "minutes": 18,
+      "components": ["led", "resistor"],
+      "sim": { "tier": 1, "circuit": "led-d8", "parts": [{ "type": "led", "pin": "D8", "label": "外接 LED" }, { "type": "resistor", "label": "220Ω 电阻" }] },
+      "steps": [
+        { "say": "看接线表，找到 D8 与 GND 之间的 LED 和电阻。", "expect": "manual", "auto_check": false },
+        { "say": "点击运行，观察 D8 上的灯按 300 毫秒闪烁。", "expect": "pin:D8:1", "auto_check": true },
+        { "say": "把两个 delay 都改成 100，看看灯闪得更快了吗。", "expect": "code_edit:delay(100)", "auto_check": true }
+      ],
+      "wiring": [["LED 正极", "D8", "经 220Ω 电阻"], ["LED 负极", "GND", "直接连接"]],
+      "code_explain": [
+        {
+          "lines": [1, 3],
+          "title": "setup：这次是 8 号脚",
+          "text": "外接 LED 接在 D8，所以 pinMode(8, OUTPUT)。注意 setup 里设的是引脚号，不带 D 前缀。"
+        },
+        {
+          "lines": [6, 9],
+          "title": "与板载灯同款逻辑",
+          "text": "digitalWrite(8, HIGH/LOW) 控制 D8 电平。电流从 8 号脚出发，经过 LED、220Ω 电阻回到 GND，形成回路，灯才会亮。"
+        },
+        {
+          "lines": [7, 9],
+          "title": "节奏加快了",
+          "text": "delay(300) 比上一课更短，闪烁更快。电阻的作用是限流，保护 LED 不被烧坏——这就是接线表里那个 220Ω。"
+        }
+      ],
+      "preview": {
+        "desc": "外接 LED（D8，经 220Ω 电阻）每 0.6 秒闪烁一次，比板载灯节奏更快。",
+        "serial": []
+      },
+      "principle": {
+        "kind": "resistor",
+        "facts": [
+          ["外接 LED", "红色 5mm", "工作电流约 10–20mA，超流发热短命"],
+          ["限流电阻", "220Ω", "分掉 3V，保护 LED 和引脚"],
+          ["引脚电流上限", "20mA", "UNO 单引脚最大输出，超限会永久损坏"],
+          ["欧姆定律", "I = U ÷ R", "先算 LED 分压 2V，剩下 3V 归电阻管"]
+        ]
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "void setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(8, HIGH);\n  delay(300);\n  digitalWrite(8, LOW);\n  delay(300);\n}\n",
+      "quiz": [{ "q": "LED 为什么要串联电阻？", "options": ["让灯更亮", "限制电流防止烧坏", "只是为了好看"], "answer": 1 }],
+      "teaching_notes": "强调长脚为正极。 220Ω 是课堂常用值，阻值太小会烧灯。",
+      "i18n": { "en": { "title": "External LED and resistor", "summary": "Build your first circuit outside the board." } }
+    },
+    {
+      "id": "u4",
+      "board": "uno",
+      "title": "按键控制 LED",
+      "summary": "让程序读懂人的动作：按下按键，灯才亮。",
+      "level": "基础",
+      "minutes": 20,
+      "components": ["led", "button"],
+      "sim": { "tier": 1, "circuit": "button-led", "parts": [{ "type": "button", "pin": "D2", "label": "按键" }, { "type": "led", "pin": "D13", "label": "板载 LED" }] },
+      "steps": [
+        { "say": "在仿真舞台点一下按键，观察输入状态变化。", "expect": "button_led", "auto_check": true, "hint": "仿真舞台上的按键可以反复点击，板子视图里的按键也会同步。" },
+        { "say": "运行程序并按住按键：按下时读到 0，代码判断 state == 0 让 D13 点亮。", "expect": "pin:D13:1", "auto_check": true, "focus": "stage" },
+        { "say": "挑战：把 INPUT_PULLUP 改成 INPUT，松开按键看 LED 乱闪——真机上悬空引脚就是这样。", "expect": "code_edit:pinMode(2, INPUT);", "auto_check": true }
+      ],
+      "wiring": [["按键一端", "D2", "信号输入（用内部上拉）"], ["按键另一端", "GND", "接地（按下拉低）"]],
+      "code_explain": [
+        {
+          "lines": [1, 4],
+          "title": "setup：内部上拉是关键",
+          "text": "pinMode(2, INPUT_PULLUP) 打开 2 号脚的内部上拉电阻——没按下时引脚被托成高电平 1。真实按键电路几乎都这么接，省掉外接电阻。"
+        },
+        {
+          "lines": [7, 7],
+          "title": "变量：贴标签的小盒子",
+          "text": "int state = digitalRead(2) 把读到的值存进 state。注意：按下 = 0（低电平），松开 = 1——按键把引脚拉到 GND，和很多人的直觉相反。"
+        },
+        {
+          "lines": [8, 12],
+          "title": "if / else 处理低有效输入",
+          "text": "state == 0 说明按键按下，此时 digitalWrite(13, HIGH) 点亮 LED。因为按下读 0，所以判断条件写 == 0 而不是 == 1——真机接线决定代码逻辑。"
+        },
+        {
+          "lines": [13, 13],
+          "title": "delay(50) 让读数更稳",
+          "text": "每 50 毫秒读一次，既保证响应快，又避开机械触点抖动带来的误判。"
+        }
+      ],
+      "preview": {
+        "desc": "按住按键 LED 亮、松开灭。这段代码和真实 UNO 的按键接法一致：内部上拉 + 按下读 0。",
+        "serial": []
+      },
+      "principle": {
+        "kind": "pullup",
+        "facts": [
+          ["按键", "轻触开关 6×6mm", "四脚跨过面包板中央凹槽，两两导通"],
+          ["引脚", "D2 + GND", "信号脚接 D2，对角另一脚接地"],
+          ["上拉电阻", "内部约 20–50kΩ", "INPUT_PULLUP 一行代码启用，省掉外接电阻"],
+          ["电平", "松开 HIGH / 按下 LOW", "按下时引脚经按键直通 GND，所以读 0"]
+        ]
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "void setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  int state = digitalRead(2);\n  if (state == 0) {\n    digitalWrite(13, HIGH);\n  } else {\n    digitalWrite(13, LOW);\n  }\n  delay(50);\n}\n",
+      "quiz": [
+        { "q": "按键接 GND、用 INPUT_PULLUP 时，按下 digitalRead(2) 读到什么？", "options": ["0（低电平）", "1（高电平）", "随机值"], "answer": 0 },
+        { "q": "用 pinMode(2, INPUT) 且不接上拉/下拉电阻，松开按键时引脚读数？", "options": ["稳定为 0", "稳定为 1", "随机跳变（悬空）"], "answer": 2 }
+      ],
+      "teaching_notes": "这是从“程序控制硬件”到“硬件告诉程序”的关键一课。",
+      "i18n": { "en": { "title": "Button controls LED", "summary": "Read a button and react to a human press." } }
+    },
+    {
+      "id": "u5",
+      "board": "uno",
+      "title": "旋钮调光与串口读数",
+      "summary": "模拟输入 + PWM 输出，让灯亮度跟着手指走。",
+      "level": "进阶",
+      "minutes": 22,
+      "components": ["led", "potentiometer"],
+      "sim": { "tier": 1, "circuit": "pwm-led", "parts": [{ "type": "slider", "pin": "A0", "label": "旋钮" }, { "type": "led", "pin": "D9", "label": "调光灯" }, { "type": "screen", "label": "串口读数" }] },
+      "steps": [
+        { "say": "拖动仿真舞台的旋钮，看 A0 读数如何变化。", "expect": "pwm_change", "auto_check": true, "focus": "stage" },
+        { "say": "运行程序，灯的亮度应随旋钮改变。", "expect": "analog:D9", "auto_check": true },
+        { "say": "在串口监视器里找到 analogRead 打印的数值。", "expect": "serial:", "auto_check": true }
+      ],
+      "wiring": [["电位器信号脚", "A0", "模拟输入"], ["LED 正极", "D9", "PWM 输出"]],
+      "code_explain": [
+        {
+          "lines": [1, 4],
+          "title": "setup：PWM 与串口",
+          "text": "9 号脚是带 ~ 号的 PWM 引脚，能输出'半亮'；Serial.begin(9600) 打开串口，波特率 9600，两边要一致。"
+        },
+        {
+          "lines": [7, 8],
+          "title": "读模拟值，调 LED 亮度",
+          "text": "analogRead(A0) 返回 0~1023，代表旋钮位置；analogWrite(9, value / 4) 把它折算成 0~255 的 PWM 占空比——转旋钮，亮度就变。"
+        },
+        {
+          "lines": [9, 10],
+          "title": "把数据说给电脑听",
+          "text": "Serial.println(value) 每 200 毫秒打印一次读数。println 是'打印并换行'，不带 ln 的 print 则不换行。"
+        }
+      ],
+      "preview": {
+        "desc": "转动电位器，LED 亮度随之变化；串口监视器每 0.2 秒打印一次 0~1023 的读数。",
+        "serial": ["512", "734", "1023", "189", "96"]
+      },
+      "principle": {
+        "kind": "adcpwm",
+        "facts": [
+          ["电位器", "10kΩ 线性 B10K", "两外侧脚接 5V 和 GND，中间脚接 A0"],
+          ["ADC", "10 位 · 0–1023", "0V 读 0，5V 读 1023，一格格切台阶"],
+          ["PWM", "D9 · 约 490Hz", "analogWrite 0–255 是占空比，读数÷4 换算"],
+          ["LED 亮度", "平均值控制", "占空比越大越亮，引脚电压仍是快速方波"]
+        ]
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "void setup() {\n  pinMode(9, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int value = analogRead(A0);\n  analogWrite(9, value / 4);\n  Serial.println(value);\n  delay(200);\n}\n",
+      "quiz": [{ "q": "analogRead(A0) 的返回值范围是多少？", "options": ["0 到 1", "0 到 255", "0 到 1023"], "answer": 2 }],
+      "teaching_notes": "把 0-1023 映射到 0-255 是 PWM 调光的关键，除以 4 是最简单的近似。",
+      "i18n": { "en": { "title": "Knob dimming and serial", "summary": "Analog input meets PWM output." } }
+    },
+    {
+      "id": "u6",
+      "board": "uno",
+      "title": "蜂鸣器与串口计数器",
+      "summary": "用声音和文字两种反馈，给程序装上“表情”。",
+      "level": "进阶",
+      "minutes": 20,
+      "components": ["buzzer", "led"],
+      "sim": { "tier": 1, "circuit": "serial-buzzer", "parts": [{ "type": "buzzer", "pin": "D9", "label": "蜂鸣器" }, { "type": "screen", "label": "串口输出" }, { "type": "led", "pin": "D13", "label": "板载 LED" }] },
+      "steps": [
+        { "say": "运行程序，听仿真舞台的蜂鸣器是否响起来。", "expect": "buzzer_on", "auto_check": true },
+        { "say": "在串口监视器里看到不断递增的 count 值。", "expect": "serial:count=", "auto_check": true, "focus": "code" },
+        { "say": "把 delay(500) 改成 delay(1000)，数一数节奏变慢多少。", "expect": "code_edit:delay(1000)", "auto_check": true }
+      ],
+      "wiring": [["蜂鸣器正极", "D9", "信号输出"], ["蜂鸣器负极", "GND", "接地"]],
+      "code_explain": [
+        {
+          "lines": [1, 1],
+          "title": "全局变量：一直都在",
+          "text": "count 写在所有函数外面，是全局变量——程序运行期间一直存在，loop 每转一圈它就加一。"
+        },
+        {
+          "lines": [10, 12],
+          "title": "print 与 println 的区别",
+          "text": "Serial.print(\"count=\") 只打印不换行；Serial.println(count) 打印完换行。两行合起来正好是 count=0、count=1…"
+        },
+        {
+          "lines": [14, 14],
+          "title": "tone：让蜂鸣器唱歌",
+          "text": "tone(9, 440, 100) 在 9 号脚输出 440Hz 方波、持续 100 毫秒。440Hz 接近标准音 A，改第二个参数可以变调。"
+        }
+      ],
+      "preview": {
+        "desc": "LED 与蜂鸣器每 0.5 秒动作一次，串口监视器持续打印不断累加的计数。",
+        "serial": ["count=0", "count=1", "count=2", "count=3"]
+      },
+      "principle": {
+        "kind": "buzzer",
+        "facts": [
+          ["蜂鸣器类型", "有源 5V", "内置振荡电路，通电即按固定频率响"],
+          ["无源区别", "无振荡电路", "像小喇叭，必须 tone() 送方波，频率定音调"],
+          ["信号引脚", "D9", " digitalWrite 控制有源；tone() 控制无源"],
+          ["音调与频率", "500Hz–2kHz", "频率越高波形越密，听感音调越高"]
+        ]
+      },
+      "avoid_pins": ["D0", "D1"],
+      "code_starter": "int count = 0;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(9, OUTPUT);\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.print(\"count=\");\n  Serial.println(count);\n  count = count + 1;\n  digitalWrite(13, HIGH);\n  tone(9, 440, 100);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n",
+      "quiz": [{ "q": "Serial.println(count) 的作用是？", "options": ["点亮 LED", "向电脑发送一行文本", "读取按键"], "answer": 1 }],
+      "teaching_notes": "串口是最便宜的调试工具。 让学生先猜 count 会一直涨到多少。",
+      "i18n": { "en": { "title": "Buzzer and serial counter", "summary": "Add sound and text feedback to your program." } }
+    },
+    {
+      "id": "k1",
+      "board": "kzb",
+      "title": "掌控板 RGB 灯初体验",
+      "summary": "一颗灯，1600 万色，从红绿蓝三原色开始。",
+      "level": "入门",
+      "minutes": 12,
+      "components": ["rgb"],
+      "sim": { "tier": 0, "circuit": "rgb-cycle", "parts": [{ "type": "rgb", "pin": "P7", "label": "RGB 灯" }, { "type": "screen", "label": "状态提示" }] },
+      "steps": [
+        { "say": "点击板卡视图里的 RGB 灯，读懂它的引脚说明。", "expect": "manual", "auto_check": false },
+        { "say": "点击运行，观察灯按红、绿、蓝顺序变色。", "expect": "rgb_color", "auto_check": true },
+        { "say": "试着说出 rgbWrite(255, 255, 0) 会显示什么颜色。", "expect": "manual", "auto_check": false }
+      ],
+      "wiring": [["RGB 灯", "P7", "板载，无需外接"]],
+      "code_explain": [
+        {
+          "lines": [1, 3],
+          "title": "setup：一个脚管三颗灯",
+          "text": "掌控板的 RGB 灯接在 P7，一颗数据脚就能控制三种颜色——这是 WS2812 这类智能灯珠的特点。"
+        },
+        {
+          "lines": [6, 12],
+          "title": "三原色轮换",
+          "text": "rgbWrite(红, 绿, 蓝)，每个参数 0~255。(255,0,0) 是红、(0,255,0) 是绿、(0,0,255) 是蓝。试试 (255,255,0)——会得到黄色！"
+        },
+        {
+          "lines": [7, 11],
+          "title": "delay 决定每种颜色停多久",
+          "text": "每种颜色之间 delay(500)。把三个 delay 改成不同数值，变色节奏就乱了——这就是'节奏由代码决定'。"
+        }
+      ],
+      "preview": {
+        "desc": "RGB 灯红→绿→蓝循环变色，每种颜色停留 0.5 秒。",
+        "serial": []
+      },
+        "avoid_pins": [],
+      "code_starter": "void setup() {\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  rgbWrite(255, 0, 0);\n  delay(500);\n  rgbWrite(0, 255, 0);\n  delay(500);\n  rgbWrite(0, 0, 255);\n  delay(500);\n}\n",
+      "quiz": [{ "q": "rgbWrite(255, 0, 0) 显示什么颜色？", "options": ["红色", "绿色", "蓝色"], "answer": 0 }],
+      "teaching_notes": "本课用行为仿真快速建立直觉，下一课让学生自己写代码控制。",
+      "i18n": { "en": { "title": "First RGB LED on KZB", "summary": "Meet sixteen million colors with one LED." } }
+    },
+    {
+      "id": "k2",
+      "board": "kzb",
+      "title": "按键 A 控制 RGB 灯",
+      "summary": "把课堂上学到的输入判断搬到国产板卡上。",
+      "level": "基础",
+      "minutes": 18,
+      "components": ["rgb", "button"],
+      "sim": { "tier": 1, "circuit": "button-rgb", "parts": [{ "type": "button", "pin": "GPIO39", "label": "按键 A" }, { "type": "rgb", "pin": "P7", "label": "RGB 灯" }] },
+      "steps": [
+        { "say": "点击仿真舞台的按键 A，确认输入状态会变化。", "expect": "button_led", "auto_check": true },
+        { "say": "运行程序：掌控板按键按下读到 0，代码判断 state == 0 让灯变绿，松开变红。", "expect": "rgb_color", "auto_check": true },
+        { "say": "挑战：把 if (state == 0) 改成 if (state == 1)，看看逻辑反过来会怎样。", "expect": "code_edit:if (state == 1)", "auto_check": true }
+      ],
+      "wiring": [["按键 A", "GPIO39", "板载输入（按下为低电平）"], ["RGB 灯", "P7", "板载输出"]],
+      "code_explain": [
+        {
+          "lines": [1, 4],
+          "title": "setup：输入和输出",
+          "text": "39 号脚（按键 A）用 INPUT_PULLUP 打开内部上拉，7 号（RGB）设为 OUTPUT。掌控板板载按键自带电路，这样写兼容性最好。"
+        },
+        {
+          "lines": [8, 12],
+          "title": "if / else：如果…否则…",
+          "text": "digitalRead(39) 为 0 说明按键按下（板载按键按下拉低、松开被上拉托高），此时执行 rgbWrite 绿色；否则执行红色。低电平有效是掌控板按键的真机行为。"
+        },
+        {
+          "lines": [13, 13],
+          "title": "delay(50) 是手感的关键",
+          "text": "每 50 毫秒读一次按键，反应足够快又不至于太灵敏。试试改成 delay(300)，按下去会有明显'迟钝'感。"
+        }
+      ],
+      "preview": {
+        "desc": "按住按键 A，RGB 灯变绿；松开变红。注意：掌控板按键按下读到 0，和真机行为一致。",
+        "serial": []
+      },
+      "avoid_pins": [],
+      "code_starter": "void setup() {\n  pinMode(39, INPUT_PULLUP);\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  int state = digitalRead(39);\n  if (state == 0) {\n    rgbWrite(0, 255, 0);\n  } else {\n    rgbWrite(255, 0, 0);\n  }\n  delay(50);\n}\n",
+      "quiz": [
+        { "q": "掌控板按键 A 接在哪个引脚？", "options": ["P7", "GPIO39", "A0"], "answer": 1 },
+        { "q": "掌控板按键 A 按下时 digitalRead(39) 读到？", "options": ["0（低电平）", "1（高电平）", "随机值"], "answer": 0 }
+      ],
+      "teaching_notes": "引导学生把 UNO 的 digitalRead 经验迁移过来，对比两块板卡的差异。",
+      "i18n": { "en": { "title": "Button A controls RGB", "summary": "Bring input logic to the KZB board." } }
+    }
+  ]
+}

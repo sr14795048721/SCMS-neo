@@ -30,7 +30,6 @@ const LOADERS: Record<LocaleCode, LocaleLoaders> = {
     adminCompetitions: () => import("../../locales/zh-CN/admin-competitions.json"),
     teacherDashboard: () => import("../../locales/zh-CN/teacher-dashboard.json"),
     teacherClubs: () => import("../../locales/zh-CN/teacher-clubs.json"),
-    teacherAttendance: () => import("../../locales/zh-CN/teacher-attendance.json"),
     teacherActivities: () => import("../../locales/zh-CN/teacher-activities.json"),
     teacherNews: () => import("../../locales/zh-CN/teacher-news.json"),
     teacherAppWorkspace: () => import("../../locales/zh-CN/teacher-app-workspace.json"),
@@ -43,7 +42,8 @@ const LOADERS: Record<LocaleCode, LocaleLoaders> = {
     studentScoreRewards: () => import("../../locales/zh-CN/student-score-rewards.json"),
     studentProfile: () => import("../../locales/zh-CN/student-profile.json"),
     publicAttendanceSign: () => import("../../locales/zh-CN/public-attendance-sign.json"),
-    teacherVersionChangelog: () => import("../../locales/zh-CN/teacher-version-changelog.json")
+    teacherVersionChangelog: () => import("../../locales/zh-CN/teacher-version-changelog.json"),
+    lab: () => import("../../locales/zh-CN/lab.json")
   }
 };
 

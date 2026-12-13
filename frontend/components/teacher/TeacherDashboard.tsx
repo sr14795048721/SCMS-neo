@@ -87,7 +87,7 @@ const shortcutItems: ShortcutItem[] = [
     icon: "fas fa-graduation-cap",
     titleKey: "shortcuts.course.title",
     descriptionKey: "shortcuts.course.description",
-    path: "/scms/course/",
+    path: "/scms/sso/bridge?target=course",
     external: true,
     portalTarget: "course",
     enabled: true
@@ -96,7 +96,7 @@ const shortcutItems: ShortcutItem[] = [
     icon: "fas fa-boxes-stacked",
     titleKey: "shortcuts.material.title",
     descriptionKey: "shortcuts.material.description",
-    path: "https://wz.jfxt123.xyz/",
+    path: "/scms/sso/bridge?target=material",
     external: true,
     portalTarget: "material",
     enabled: true

@@ -58,6 +58,23 @@ type ActivitiesResponse = {
   activities?: StudentActivityItem[];
 };
 
+type PublicSessionItem = {
+  sessionId: number;
+  shareToken: string;
+  clubName: string;
+  title: string;
+  attendanceScope: "SELF" | "CLUB_OPEN" | "PUBLIC";
+  scoreDelta: number;
+  totalMembers: number;
+  checkedInCount: number;
+  endsAt: string | null;
+};
+
+type PublicSessionsResponse = {
+  success?: boolean;
+  data?: PublicSessionItem[];
+};
+
 type RegistrationIdsResponse = {
   success?: boolean;
   activityIds?: number[];
@@ -131,6 +148,36 @@ export function StudentDashboard() {
   const [notificationLoading, setNotificationLoading] = useState(true);
   const [pendingActivityId, setPendingActivityId] = useState<number | null>(null);
   const [pendingClubId, setPendingClubId] = useState<number | null>(null);
+  const [publicSessions, setPublicSessions] = useState<PublicSessionItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadPublicSessions = async () => {
+      if (!authorized) {
+        return;
+      }
+      try {
+        const response = await fetch("/api/attendance/sessions/public", { cache: "no-store" });
+        const result = (await response.json().catch(() => null)) as PublicSessionsResponse | null;
+        if (!active) {
+          return;
+        }
+        setPublicSessions(
+          response.ok && result?.success && Array.isArray(result.data) ? result.data : []
+        );
+      } catch {
+        if (active) {
+          setPublicSessions([]);
+        }
+      }
+    };
+
+    void loadPublicSessions();
+    return () => {
+      active = false;
+    };
+  }, [authorized]);
 
   useEffect(() => {
     let active = true;
@@ -220,7 +267,11 @@ export function StudentDashboard() {
 
         const activitiesResult = (await activitiesResponse.json().catch(() => null)) as ActivitiesResponse | null;
         if (activitiesResponse.ok && activitiesResult?.success) {
-          setActivities(sortActivitiesByStartTime(activitiesResult.activities || []));
+          setActivities(
+            sortActivitiesByStartTime(activitiesResult.activities || []).filter(
+              (item) => item.activityType !== "ATTENDANCE"
+            )
+          );
         } else {
           setActivities([]);
         }
@@ -569,10 +620,67 @@ export function StudentDashboard() {
                 </div>
               </>
             ) : (
-              <div className={styles.placeholderCard}>
-                <p>{joinedClub ? t("sections.activities.empty") : t("sections.activities.emptyNoClub")}</p>
-              </div>
+              !publicSessions.length ? (
+                <div className={styles.placeholderCard}>
+                  <p>{joinedClub ? t("sections.activities.empty") : t("sections.activities.emptyNoClub")}</p>
+                </div>
+              ) : null
             )}
+
+            {publicSessions.length ? (
+              <>
+                <div className={styles.publicDivider}>
+                  <h3>
+                    <i className="fas fa-globe" />
+                    {t("sections.activities.publicTitle")}
+                  </h3>
+                  <span className={styles.sectionTag}>{t("sections.activities.publicTag")}</span>
+                </div>
+                <div className={styles.itemGrid}>
+                  {publicSessions.map((session) => (
+                    <article key={session.sessionId} className={styles.itemCard}>
+                      <div className={styles.itemHead}>
+                        <h3>{session.title || t("sections.activities.untitled")}</h3>
+                        <span className={`${styles.statusBadge} ${styles.statusBadgeActive}`}>
+                          {session.attendanceScope === "PUBLIC"
+                            ? t("sections.activities.publicScopeOpen")
+                            : t("sections.activities.publicScopeLogin")}
+                        </span>
+                      </div>
+                      <p>
+                        <i className="fas fa-users" /> {session.clubName}
+                      </p>
+                      <dl className={styles.metaList}>
+                        <div>
+                          <dt>{t("sections.activities.meta.time")}</dt>
+                          <dd>
+                            {session.endsAt
+                              ? formatDateTime(session.endsAt, t("sections.activities.timeEmpty"))
+                              : t("sections.activities.timeEmpty")}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{t("sections.activities.publicProgress")}</dt>
+                          <dd>
+                            {t("sections.activities.progressValue", {
+                              checked: session.checkedInCount,
+                              total: session.totalMembers
+                            })}
+                          </dd>
+                        </div>
+                      </dl>
+                      <a
+                        className={styles.primaryButton}
+                        href={`/attendance/sign/${encodeURIComponent(session.shareToken)}`}
+                      >
+                        <i className="fas fa-fingerprint" />
+                        {t("sections.activities.publicAction")}
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              </>
+            ) : null}
           </article>
 
           <article className={styles.card}>

@@ -16,6 +16,8 @@ import {
   fetchManagerClubMembersRequest,
   removeManagerClubMemberRequest,
   rejectManagerClubJoinRequest,
+  resetManagerClubMemberPasswordRequest,
+  unbanManagerClubMemberLoginRequest,
   updateManagerClubMemberLabelRequest
 } from "../../lib/manager/clubClient";
 import {
@@ -24,14 +26,16 @@ import {
   deleteManagerScoreRecordRequest,
   deleteManagerScoreRuleRequest,
   fetchManagerScoreRankingsRequest,
+  fetchManagerScoreManagedRulesRequest,
   fetchManagerScoreRecordsRequest,
-  fetchManagerScoreRulesRequest,
   updateManagerScoreRuleRequest
 } from "../../lib/manager/scoreClient";
 import { ClubMemberLabel, ManagerClubDetail, ManagerClubJoinRequest, ManagerClubMember } from "../../lib/manager/clubTypes";
 import { ManagerScoreRanking, ManagerScoreRecord, ManagerScoreRule, ManagerScoreRuleMutationPayload } from "../../lib/manager/scoreTypes";
 import { useManagerPortalState } from "../../lib/manager/useManagerPortalState";
 import { PRIMARY_APP_CLUB_NAME } from "../../lib/club/appIdentity";
+
+const DEFAULT_MEMBER_RESET_PASSWORD = "student123";
 import shellStyles from "../../styles/teacherShell.module.css";
 import styles from "../../styles/teacherClubs.module.css";
 
@@ -81,7 +85,6 @@ const RANKING_RANGES = ["all", "week", "month", "term"] as const;
 export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
   const t = useT("teacherClubs");
   const tAppWorkspace = useT("teacherAppWorkspace");
-  const tAttendance = useT("teacherAttendance");
   const tPagination = useT("pagination");
   const notify = useNotify();
   const confirm = useConfirm();
@@ -113,6 +116,7 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
   const [pendingRequestActionId, setPendingRequestActionId] = useState<number | null>(null);
   const [revokingRecordId, setRevokingRecordId] = useState<number | null>(null);
   const [savingLabelUserId, setSavingLabelUserId] = useState<number | null>(null);
+  const [memberAccountBusyUserId, setMemberAccountBusyUserId] = useState<number | null>(null);
   const currentUserId = portal.managerInfo?.userId ?? 0;
 
   useEffect(() => {
@@ -180,14 +184,6 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
             {t("workspace.back")}
           </button>
           <div className={styles.inlineActions}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => router.push(`/club-admin/clubs/${clubId}/attendance`)}
-            >
-              <i className="fas fa-clipboard-check" />
-              {tAttendance("workspace.openAttendance")}
-            </button>
             <button
               type="button"
               className={styles.secondaryButton}
@@ -589,6 +585,19 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
                       <tr key={member.userId}>
                         <td className={styles.memberTableCell}>
                           <strong>{member.displayName || t("common.nameFallback")}</strong>
+                          <span className={styles.memberAccountLine}>
+                            {t("workspace.members.accountLine", { username: member.username })}
+                          </span>
+                          <span className={styles.memberAccountLine}>
+                            {t("workspace.members.passwordLine", {
+                              password: member.password || t("workspace.members.passwordHidden")
+                            })}
+                          </span>
+                          {member.loginLocked ? (
+                            <span className={styles.memberLockedBadge}>
+                              {t("workspace.members.lockedBadge")}
+                            </span>
+                          ) : null}
                         </td>
                         <td className={styles.memberTableCell}>
                           <select
@@ -610,6 +619,28 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
                           {formatMemberClassInfo(member.grade, member.className, member.studentNo, t)}
                         </td>
                         <td className={`${styles.actionCell} ${styles.memberTableActionCell}`}>
+                          {member.loginLocked ? (
+                            <button
+                              type="button"
+                              className={`${styles.secondaryButton} ${styles.compactActionButton}`}
+                              disabled={memberAccountBusyUserId === member.userId}
+                              onClick={() => {
+                                void handleUnbanMemberLogin(member);
+                              }}
+                            >
+                              {t("workspace.members.unban")}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className={`${styles.secondaryButton} ${styles.compactActionButton}`}
+                            disabled={memberAccountBusyUserId === member.userId}
+                            onClick={() => {
+                              void handleResetMemberPassword(member);
+                            }}
+                          >
+                            {t("workspace.members.resetPassword")}
+                          </button>
                           <button
                             type="button"
                             className={`${styles.dangerButton} ${styles.compactActionButton}`}
@@ -795,7 +826,7 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
           fetchManagerClubDetailRequest(clubId),
           fetchManagerClubMembersRequest(clubId),
           fetchManagerClubJoinRequestsRequest(clubId),
-          fetchManagerScoreRulesRequest(clubId),
+          fetchManagerScoreManagedRulesRequest(clubId),
           fetchManagerScoreRecordsRequest(clubId),
           fetchManagerScoreRankingsRequest(clubId, nextRange)
         ]);
@@ -1206,6 +1237,75 @@ export function TeacherClubWorkspace({ clubId }: { clubId: number }) {
 
     notify.success(t("workspace.members.removed"));
     void loadAllData(rankingRange);
+  }
+
+  async function handleResetMemberPassword(member: ManagerClubMember) {
+    const newPassword = DEFAULT_MEMBER_RESET_PASSWORD;
+    const accepted = await confirm.confirm({
+      title: t("workspace.members.resetPasswordTitle"),
+      message: t("workspace.members.resetPasswordMessage", {
+        name: member.displayName || t("common.nameFallback"),
+        password: newPassword
+      }),
+      confirmText: t("workspace.members.resetPasswordAction"),
+      cancelText: t("common.cancel"),
+      tone: "primary"
+    });
+    if (!accepted) {
+      return;
+    }
+
+    setMemberAccountBusyUserId(member.userId);
+    try {
+      const response = await resetManagerClubMemberPasswordRequest(clubId, member.userId, newPassword);
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.members.resetPasswordFailed"));
+        return;
+      }
+
+      notify.success(t("workspace.members.passwordResetDone"));
+      void loadAllData(rankingRange);
+    } finally {
+      setMemberAccountBusyUserId(null);
+    }
+  }
+
+  async function handleUnbanMemberLogin(member: ManagerClubMember) {
+    setMemberAccountBusyUserId(member.userId);
+    try {
+      const response = await unbanManagerClubMemberLoginRequest(clubId, member.userId);
+      if (!response) {
+        notify.warning(t("common.loginRequired"));
+        router.replace("/login");
+        return;
+      }
+
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as MutationResponse | null;
+      if (!response.ok || result?.success !== true) {
+        notify.error(result?.message || t("workspace.members.unbanFailed"));
+        return;
+      }
+
+      notify.success(t("workspace.members.unbanned"));
+      void loadAllData(rankingRange);
+    } finally {
+      setMemberAccountBusyUserId(null);
+    }
   }
 }
 

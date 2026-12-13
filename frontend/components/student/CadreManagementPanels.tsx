@@ -6,14 +6,10 @@ import { useConfirm } from "../../lib/notify/useConfirm";
 import { useT } from "../../lib/i18n/useT";
 import {
   applyCadreScoreBatchRequest,
-  createCadreAttendanceSessionRequest,
   createCadreScoreRecordRequest,
   createCadreScoreRuleRequest,
   deleteCadreScoreRecordRequest,
   deleteCadreScoreRuleRequest,
-  endCadreAttendanceSessionRequest,
-  fetchCadreAttendanceSessionDetailRequest,
-  fetchCadreAttendanceSessionsRequest,
   fetchCadreJoinRequestsRequest,
   fetchCadreScoreRankingsRequest,
   fetchCadreScoreRecordsRequest,
@@ -23,12 +19,7 @@ import {
   reviewCadreJoinRequest,
   updateCadreScoreRuleRequest
 } from "../../lib/student/cadreManagementClient";
-import { fetchStudentActivitiesRequest } from "../../lib/student/client";
-import { StudentActivityItem } from "../../lib/student/types";
 import {
-  CadreAttendanceDetail,
-  CadreAttendanceMember,
-  CadreAttendanceSummary,
   CadreJoinRequest,
   CadreScoreBatchOcrResult,
   CadreScoreRanking,
@@ -571,7 +562,20 @@ export function CadreScorePanel({ clubId, members = [] }: PanelProps) {
                             ))}
                           </select>
                         ) : line.status === "UNMATCHED" ? (
-                          t("management.batch.unmatchedHint")
+                          <select
+                            className={styles.batchManualSelect}
+                            value={selected === "" ? "" : String(selected)}
+                            onChange={(event) => handleBatchSelect(index, event.target.value)}
+                          >
+                            <option value="">{t("management.batch.unmatchedManual")}</option>
+                            {(batchResult.roster ?? []).map((candidate) => (
+                              <option key={candidate.userId} value={String(candidate.userId)}>
+                                {[candidate.displayName, candidate.studentNo, candidate.className]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </option>
+                            ))}
+                          </select>
                         ) : line.status === "DUPLICATE" ? (
                           t("management.batch.duplicateHint")
                         ) : (
@@ -852,12 +856,16 @@ export function CadreScorePanel({ clubId, members = [] }: PanelProps) {
     if (!batchResult) {
       return;
     }
-    const userIds = Object.values(batchSelections).filter(
+    const allSelected = Object.values(batchSelections).filter(
       (value): value is number => typeof value === "number" && value > 0
     );
+    const userIds = Array.from(new Set(allSelected));
     if (userIds.length === 0) {
       notify.warning(t("management.batch.selectionRequired"));
       return;
+    }
+    if (userIds.length < allSelected.length) {
+      notify.warning(t("management.batch.duplicateSelectionWarning"));
     }
     const delta = Number(batchForm.scoreDelta);
     if (!Number.isFinite(delta) || delta === 0) {
@@ -906,334 +914,6 @@ export function CadreScorePanel({ clubId, members = [] }: PanelProps) {
       await loadRankings(range);
     } finally {
       setBatchApplying(false);
-    }
-  }
-}
-
-export function CadreAttendancePanel({ clubId }: PanelProps) {
-  const t = useT("studentClubCadre");
-  const notify = useNotify();
-  const confirm = useConfirm();
-  const [sessions, setSessions] = useState<CadreAttendanceSummary[]>([]);
-  const [rules, setRules] = useState<CadreScoreRule[]>([]);
-  const [activities, setActivities] = useState<StudentActivityItem[]>([]);
-  const [detail, setDetail] = useState<CadreAttendanceDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ title: "", scoreRuleId: "", endsAt: "", activityId: "" });
-  const [shareOrigin, setShareOrigin] = useState("");
-
-  useEffect(() => {
-    setShareOrigin(window.location.origin);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [clubId]);
-
-  const activeRules = useMemo(() => rules.filter((rule) => rule.status === "ACTIVE"), [rules]);
-  const shareUrl =
-    shareOrigin && detail?.session.shareToken
-      ? `${shareOrigin}/scms/attendance/sign/${detail.session.shareToken}`
-      : "";
-
-  return (
-    <section className={styles.panel} id="cadre-attendance-section">
-      <div className={styles.panelHead}>
-        <div className={styles.panelCopy}>
-          <h3 className={styles.panelTitle}>{t("management.attendance.title")}</h3>
-          <p className={styles.panelHint}>{t("management.attendance.description")}</p>
-        </div>
-        <button type="button" className={styles.secondaryButton} onClick={() => void load()}>
-          <i className="fas fa-rotate-right" /> {t("management.actions.refresh")}
-        </button>
-      </div>
-
-      <div className={styles.formGrid}>
-        <div className={styles.field}>
-          <label>{t("management.attendance.form.title")}</label>
-          <input
-            value={form.title}
-            placeholder={t("management.attendance.form.titlePlaceholder")}
-            onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-          />
-        </div>
-        <div className={styles.field}>
-          <label>{t("management.attendance.form.rule")}</label>
-          <select
-            value={form.scoreRuleId}
-            onChange={(event) => setForm((prev) => ({ ...prev, scoreRuleId: event.target.value }))}
-          >
-            <option value="">{t("management.attendance.form.rulePlaceholder")}</option>
-            {activeRules.map((rule) => (
-              <option key={rule.id} value={String(rule.id)}>
-                {`${rule.name} (${rule.scoreDelta > 0 ? `+${rule.scoreDelta}` : rule.scoreDelta})`}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.field}>
-          <label>{t("management.attendance.form.endsAt")}</label>
-          <input
-            type="datetime-local"
-            value={form.endsAt}
-            onChange={(event) => setForm((prev) => ({ ...prev, endsAt: event.target.value }))}
-          />
-        </div>
-        <div className={styles.field}>
-          <label>{t("management.attendance.form.activity")}</label>
-          <select
-            value={form.activityId}
-            onChange={(event) => setForm((prev) => ({ ...prev, activityId: event.target.value }))}
-          >
-            <option value="">{t("management.attendance.form.activityPlaceholder")}</option>
-            {activities.map((activity) => (
-              <option key={activity.id} value={String(activity.id)}>
-                {activity.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" className={styles.primaryButton} disabled={busy} onClick={() => void handleCreate()}>
-          <i className="fas fa-plus" /> {t("management.attendance.form.submit")}
-        </button>
-      </div>
-      <p className={styles.panelHintCompact}>{t("management.attendance.form.endsAtHint")}</p>
-
-      {loading ? (
-        <p className={styles.emptyPanel}>{t("management.loading")}</p>
-      ) : sessions.length === 0 ? (
-        <p className={styles.emptyPanel}>{t("management.attendance.empty")}</p>
-      ) : (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>{t("management.attendance.columns.title")}</th>
-                <th>{t("management.attendance.columns.status")}</th>
-                <th>{t("management.attendance.columns.endsAt")}</th>
-                <th>{t("management.attendance.columns.progress")}</th>
-                <th>{t("management.attendance.columns.actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((session) => (
-                <tr key={session.sessionId}>
-                  <td>{session.title}</td>
-                  <td>
-                    <span className={session.status === "OPEN" ? styles.statusApproved : styles.statusNeutral}>
-                      {session.status === "OPEN"
-                        ? t("management.attendance.status.OPEN")
-                        : t("management.attendance.status.COMPLETED")}
-                    </span>
-                  </td>
-                  <td>{formatDateTime(session.endsAt)}</td>
-                  <td>
-                    {t("management.attendance.progress", {
-                      checked: session.checkedInCount,
-                      total: session.totalMembers
-                    })}
-                  </td>
-                  <td>
-                    <div className={styles.inlineActions}>
-                      <button
-                        type="button"
-                        className={styles.compactActionButton}
-                        onClick={() => void handleOpenDetail(session.sessionId)}
-                      >
-                        {t("management.attendance.detail")}
-                      </button>
-                      {session.status === "OPEN" ? (
-                        <button
-                          type="button"
-                          className={styles.compactActionButton}
-                          disabled={busy}
-                          onClick={() => void handleEnd(session)}
-                        >
-                          {t("management.attendance.end")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {detail ? (
-        <>
-          <div className={styles.panelHead}>
-            <div className={styles.panelCopy}>
-              <h3 className={styles.panelTitle}>{detail.session.title}</h3>
-              <p className={styles.panelHint}>
-                {t("management.attendance.shareHint")}
-                {shareUrl ? ` ${shareUrl}` : ""}
-              </p>
-            </div>
-            {shareUrl ? (
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => void handleCopy(shareUrl)}
-              >
-                <i className="fas fa-link" /> {t("management.attendance.copyLink")}
-              </button>
-            ) : null}
-          </div>
-
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>{t("management.attendance.memberColumns.student")}</th>
-                  <th>{t("management.attendance.memberColumns.className")}</th>
-                  <th>{t("management.attendance.memberColumns.checkInAt")}</th>
-                  <th>{t("management.attendance.memberColumns.status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.members.map((member: CadreAttendanceMember) => (
-                  <tr key={member.studentUserId}>
-                    <td>{member.displayName || `#${member.studentUserId}`}</td>
-                    <td>{[member.grade, member.className].filter(Boolean).join("") || "-"}</td>
-                    <td>{formatDateTime(member.checkInAt)}</td>
-                    <td>{member.status === "CHECKED_IN" || member.status === "CHECKED_OUT"
-                      ? t("management.attendance.memberStatus.CHECKED")
-                      : t("management.attendance.memberStatus.PENDING")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : null}
-    </section>
-  );
-
-  async function load() {
-    setLoading(true);
-    try {
-      const [sessionsResult, rulesResult, activitiesResponse] = await Promise.all([
-        fetchCadreAttendanceSessionsRequest(clubId),
-        fetchCadreSelectableScoreRulesRequest(clubId),
-        fetchStudentActivitiesRequest()
-      ]);
-      if (sessionsResult.ok && sessionsResult.data) {
-        setSessions(sessionsResult.data);
-      } else {
-        notify.error(sessionsResult.message || t("management.messages.loadFailed"));
-      }
-      if (rulesResult.ok && rulesResult.data) {
-        setRules(rulesResult.data);
-      }
-      if (activitiesResponse && activitiesResponse.ok) {
-        const activitiesPayload = (await activitiesResponse.json().catch(() => null)) as
-          | { success?: boolean; activities?: StudentActivityItem[] }
-          | null;
-        if (activitiesPayload?.success && activitiesPayload.activities) {
-          setActivities(
-            activitiesPayload.activities.filter((item) => item.clubId === clubId && item.status === "PUBLISHED")
-          );
-        }
-      }
-      if (detail) {
-        const detailResult = await fetchCadreAttendanceSessionDetailRequest(clubId, detail.session.sessionId);
-        if (detailResult.ok && detailResult.data) {
-          setDetail(detailResult.data);
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleCreate() {
-    const title = form.title.trim();
-    if (!title) {
-      notify.warning(t("management.attendance.form.titleRequired"));
-      return;
-    }
-    if (!form.scoreRuleId) {
-      notify.warning(t("management.attendance.form.ruleRequired"));
-      return;
-    }
-
-    let endsAt: string | null = null;
-    if (form.endsAt) {
-      const parsed = new Date(form.endsAt);
-      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
-        notify.warning(t("management.attendance.form.endsAtInvalid"));
-        return;
-      }
-      endsAt = parsed.toISOString();
-    }
-
-    setBusy(true);
-    try {
-      const result = await createCadreAttendanceSessionRequest(clubId, {
-        title,
-        scoreRuleId: Number(form.scoreRuleId),
-        endsAt,
-        activityId: form.activityId ? Number(form.activityId) : null
-      });
-      if (!result.ok) {
-        notify.error(result.message || t("management.messages.failed"));
-        return;
-      }
-      notify.success(t("management.attendance.created"));
-      setForm({ title: "", scoreRuleId: "", endsAt: "", activityId: "" });
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleOpenDetail(sessionId: number) {
-    const result = await fetchCadreAttendanceSessionDetailRequest(clubId, sessionId);
-    if (result.ok && result.data) {
-      setDetail(result.data);
-      return;
-    }
-    notify.error(result.message || t("management.messages.loadFailed"));
-  }
-
-  async function handleEnd(session: CadreAttendanceSummary) {
-    const accepted = await confirm.confirm({
-      title: t("management.attendance.confirmEndTitle"),
-      message: t("management.attendance.confirmEndMessage", { title: session.title }),
-      confirmText: t("management.attendance.end"),
-      cancelText: t("management.actions.cancel"),
-      tone: "danger"
-    });
-    if (!accepted) {
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const result = await endCadreAttendanceSessionRequest(clubId, session.sessionId);
-      if (!result.ok) {
-        notify.error(result.message || t("management.messages.failed"));
-        return;
-      }
-      if (result.data) {
-        setDetail(result.data);
-      }
-      notify.success(t("management.attendance.ended"));
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleCopy(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify.success(t("management.attendance.copied"));
-    } catch {
-      notify.error(t("management.attendance.copyFailed"));
     }
   }
 }

@@ -8,6 +8,7 @@ import { useT } from "../../lib/i18n/useT";
 import {
   fetchNotificationFeedRequest,
   fetchNotificationSummaryRequest,
+  markAllNotificationsReadRequest,
   markNotificationReadRequest
 } from "../../lib/notifications/client";
 import { NotificationFeedPage, NotificationItem, NotificationSummary } from "../../lib/notifications/types";
@@ -52,6 +53,7 @@ export function StudentNotificationsPage() {
   const [status, setStatus] = useState<"UNREAD" | "READ">("UNREAD");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [markAllPending, setMarkAllPending] = useState(false);
   const [feeds, setFeeds] = useState<Record<"UNREAD" | "READ", FeedState>>({
     UNREAD: defaultFeed,
     READ: defaultFeed
@@ -122,6 +124,10 @@ export function StudentNotificationsPage() {
           timeFallbackLabel={tNotifications("common.timeFallback")}
           loadMoreLabel={tNotifications("common.loadMore")}
           loadingMoreLabel={tNotifications("common.loadingMore")}
+          markAllLabel={tNotifications("common.actions.markAllRead")}
+          markAllPendingLabel={tNotifications("common.actions.markAllReadPending")}
+          markAllPending={markAllPending}
+          onMarkAll={() => void handleMarkAll()}
           status={status}
           items={currentFeed.items}
           loading={loading}
@@ -212,6 +218,41 @@ export function StudentNotificationsPage() {
     const updated = item.status === "UNREAD" ? await markItemAsRead(item) : item;
     if (updated.targetPath) {
       router.push(updated.targetPath, { scroll: true });
+    }
+  }
+
+  async function handleMarkAll() {
+    if (markAllPending) {
+      return;
+    }
+    setMarkAllPending(true);
+    try {
+      const response = await markAllNotificationsReadRequest();
+      if (!response) {
+        return;
+      }
+      if (!(await portal.handleAuthStatus(response.status))) {
+        return;
+      }
+      if (response.ok) {
+        setSummary(defaultSummary);
+        setFeeds((current) => ({
+          UNREAD: {
+            ...current.UNREAD,
+            items: [],
+            page: 0,
+            total: 0,
+            totalPages: 0,
+            loaded: true
+          },
+          READ: {
+            ...current.READ,
+            loaded: false
+          }
+        }));
+      }
+    } finally {
+      setMarkAllPending(false);
     }
   }
 

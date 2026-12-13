@@ -9,6 +9,10 @@
     "viewAll": "查看全部",
     "loadMore": "加载更多",
     "loadingMore": "加载中...",
+    "actions": {
+      "markAllRead": "全部已读",
+      "markAllReadPending": "标记中..."
+    },
     "tabs": {
       "unread": "未阅读",
       "read": "已阅读"

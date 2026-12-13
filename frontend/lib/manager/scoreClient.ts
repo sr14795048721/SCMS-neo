@@ -10,6 +10,13 @@ export async function fetchManagerScoreRulesRequest(clubId: number) {
   });
 }
 
+export async function fetchManagerScoreManagedRulesRequest(clubId: number) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/score-rules/managed`, {
+    method: "GET",
+    cache: "no-store"
+  });
+}
+
 export async function createManagerScoreRuleRequest(clubId: number, payload: ManagerScoreRuleMutationPayload) {
   return authorizedFetch(`/api/manager/clubs/${clubId}/score-rules`, {
     method: "POST",

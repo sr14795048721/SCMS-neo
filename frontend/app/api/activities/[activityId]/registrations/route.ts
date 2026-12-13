@@ -9,6 +9,7 @@ type BackendResponse<T> = {
 
 type BackendRegistration = {
   registrationId?: number;
+  status?: string;
   userId?: number;
   username?: string;
   displayName?: string;
@@ -27,6 +28,7 @@ const NO_STORE_HEADERS = {
 function normalizeRegistration(item?: BackendRegistration | null) {
   return {
     registrationId: Number(item?.registrationId || 0),
+    status: String(item?.status || "REGISTERED"),
     userId: Number(item?.userId || 0),
     username: String(item?.username || ""),
     displayName: String(item?.displayName || ""),

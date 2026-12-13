@@ -1,0 +1,10 @@
+FROM node:18-alpine
+WORKDIR /app/frontend
+# 前端在本地预构建（.next 直接 COPY），服务器上只做 npm install，避免内存耗尽
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm install --registry=https://registry.npmmirror.com
+COPY frontend/next.config.mjs ./
+COPY frontend/public ./public
+COPY frontend/.next ./.next
+EXPOSE 3001
+CMD ["npx", "next", "start", "--port", "3001", "--hostname", "0.0.0.0"]

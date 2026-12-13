@@ -36,10 +36,3 @@ export type ManagerAttendanceSessionDetail = {
   session: ManagerAttendanceSessionSummary;
   members: ManagerAttendanceSessionMember[];
 };
-
-export type CreateAttendanceSessionPayload = {
-  title: string;
-  scoreRuleId: number;
-  endsAt: string | null;
-  activityId?: number | null;
-};

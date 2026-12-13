@@ -19,6 +19,10 @@ type NotificationFeedPanelProps = {
   timeFallbackLabel: string;
   loadMoreLabel: string;
   loadingMoreLabel: string;
+  markAllLabel?: string;
+  markAllPendingLabel?: string;
+  markAllPending?: boolean;
+  onMarkAll?: () => void;
   status: "UNREAD" | "READ";
   items: NotificationItem[];
   loading: boolean;
@@ -43,6 +47,10 @@ export function NotificationFeedPanel({
   timeFallbackLabel,
   loadMoreLabel,
   loadingMoreLabel,
+  markAllLabel,
+  markAllPendingLabel,
+  markAllPending = false,
+  onMarkAll,
   status,
   items,
   loading,
@@ -82,6 +90,17 @@ export function NotificationFeedPanel({
         >
           {readTabLabel}
         </button>
+        {onMarkAll && status === "UNREAD" && items.length > 0 ? (
+          <button
+            type="button"
+            className={`${styles.tabButton} ${styles.tabRowAction}`}
+            onClick={onMarkAll}
+            disabled={markAllPending}
+          >
+            <i className={markAllPending ? "fas fa-spinner fa-spin" : "fas fa-check-double"} />
+            {markAllPending ? markAllPendingLabel : markAllLabel}
+          </button>
+        ) : null}
       </div>
 
       {loading ? (

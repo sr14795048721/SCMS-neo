@@ -15,7 +15,6 @@ import { useStudentPortalState } from "../../lib/student/useStudentPortalState";
 import { paginateItems } from "../../lib/pagination";
 import { ManagerClubMember } from "../../lib/manager/clubTypes";
 import {
-  CadreAttendancePanel,
   CadreJoinApprovalPanel,
   CadreMemberOption,
   CadreScorePanel
@@ -68,7 +67,6 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
   const dutyPermissions = detail?.permissions || [];
   const canApproveJoinRequests = dutyPermissions.includes("JOIN_APPROVAL");
   const canManageScore = dutyPermissions.includes("SCORE_MANAGEMENT");
-  const canManageAttendance = dutyPermissions.includes("ATTENDANCE_MANAGEMENT");
   const canManageMemberLabels = canApproveJoinRequests;
   const memberOptions: CadreMemberOption[] = useMemo(
     () =>
@@ -82,7 +80,8 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
   );
   const featureEntries = useMemo(
     () =>
-      dutyPermissions.map((permission) => {
+      dutyPermissions
+        .map((permission) => {
         const available =
           permission === "SCORE_MANAGEMENT" ||
           permission === "ACTIVITY_MANAGEMENT" ||
@@ -93,10 +92,10 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
             ? "fas fa-medal"
             : permission === "ACTIVITY_MANAGEMENT"
               ? "fas fa-calendar-check"
-              : permission === "JOIN_APPROVAL"
-                ? "fas fa-user-check"
-                : permission === "ATTENDANCE_MANAGEMENT"
-                  ? "fas fa-clipboard-check"
+              : permission === "ATTENDANCE_MANAGEMENT"
+                ? "fas fa-clipboard-check"
+                : permission === "JOIN_APPROVAL"
+                  ? "fas fa-user-check"
                   : "fas fa-newspaper";
         const actionLabel = available
           ? t(`workspace.entries.${permission}.action`)
@@ -365,7 +364,6 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
 
         {canApproveJoinRequests ? <CadreJoinApprovalPanel clubId={clubId} /> : null}
         {canManageScore ? <CadreScorePanel clubId={clubId} members={memberOptions} /> : null}
-        {canManageAttendance ? <CadreAttendancePanel clubId={clubId} /> : null}
       </section>
     </PortalShell>
   );
@@ -464,16 +462,14 @@ export function StudentCadreClubPage({ clubId }: { clubId: number }) {
         ? "cadre-score-section"
         : permission === "JOIN_APPROVAL"
           ? "cadre-join-section"
-          : permission === "ATTENDANCE_MANAGEMENT"
-            ? "cadre-attendance-section"
-            : null;
+          : null;
 
     if (sectionId) {
       document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
-    if (permission === "ACTIVITY_MANAGEMENT") {
+    if (permission === "ACTIVITY_MANAGEMENT" || permission === "ATTENDANCE_MANAGEMENT") {
       router.push("/student/activities", { scroll: true });
     }
   }

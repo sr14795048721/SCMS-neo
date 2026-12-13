@@ -20,6 +20,10 @@ type BackendResponse<T> = {
   data?: T;
 };
 
+type BackendNotificationMarkAll = {
+  markedCount?: number;
+};
+
 type BackendManagerRecommendationItem = {
   orderNo?: number;
   clubId?: number;
@@ -533,6 +537,27 @@ export async function proxyNotificationFeed(request: Request, failure: FailureCo
     }
     return NextResponse.json(
       { success: true, data: normalizeNotificationFeed(data?.data) },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyNotificationMarkAll(request: Request, failure: FailureConfig) {
+  const authorization = request.headers.get("authorization");
+  try {
+    const response = await fetchWithCoreFallback("/api/v1/notifications/me/read-all", {
+      method: "POST",
+      headers: createForwardHeaders("application/json", authorization),
+      cache: "no-store"
+    });
+    const data = await parseJsonSafely<BackendResponse<BackendNotificationMarkAll>>(response);
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+    return NextResponse.json(
+      { success: true, data: { markedCount: Number(data?.data?.markedCount ?? 0) } },
       { headers: NO_STORE_HEADERS }
     );
   } catch {

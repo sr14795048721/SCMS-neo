@@ -57,9 +57,12 @@ export function GlobalTopBar({
     "nav-label": t("shell.navLabel"),
     "home-url": "/scms",
     "home-label": t("shell.home"),
-    "course-url": "/scms/course/",
+    // i18n-allow: subsystem entries go through the SSO bridge so a one-time
+    // ticket is issued automatically; the bare subsystem path lacks a ticket
+    // and gets bounced to the subsystem's own login page.
+    "course-url": "/scms/sso/bridge?target=course",
     "course-label": t("shell.course"),
-    "material-url": "/scms/material/",
+    "material-url": "/scms/sso/bridge?target=material",
     "material-label": t("shell.material"),
     "logout-label": t("shell.logout"),
     active,

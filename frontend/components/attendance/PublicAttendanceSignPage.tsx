@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { authorizedFetch } from "../../lib/auth/client";
+import { getValidAccessToken } from "../../lib/auth/client";
 import { useT } from "../../lib/i18n/useT";
-import {
-  AttendanceActivity,
-  AttendanceActivityMember
-} from "../../lib/attendance/attendanceActivityTypes";
+import { AttendanceActivity } from "../../lib/attendance/attendanceActivityTypes";
 import styles from "../../styles/publicAttendanceSign.module.css";
 
-type PageState = "loading" | "unauthorized" | "invalid" | "ready" | "ended" | "success";
+type PageState = "loading" | "invalid" | "ready" | "ended" | "success";
 
 type ActivityResponse = {
   success?: boolean;
   data?: AttendanceActivity;
   message?: string;
+};
+
+type CheckInBody = {
+  className?: string;
+  studentName?: string;
 };
 
 export function PublicAttendanceSignPage() {
@@ -29,9 +31,12 @@ export function PublicAttendanceSignPage() {
   const [activity, setActivity] = useState<AttendanceActivity | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [proxyClassName, setProxyClassName] = useState("");
+  const [proxyStudentName, setProxyStudentName] = useState("");
 
-  const members = useMemo(() => activity?.members ?? [], [activity?.members]);
-  const canCheckIn = Boolean(activity?.memberOfClub) && Boolean(activity) && activity?.status === "OPEN";
+  const isOpen = Boolean(activity) && activity?.status === "OPEN";
+  const scope = activity?.attendanceScope ?? "SELF";
+  const openScope = scope === "CLUB_OPEN" || scope === "PUBLIC";
 
   useEffect(() => {
     if (!token) {
@@ -56,15 +61,6 @@ export function PublicAttendanceSignPage() {
           <section className={styles.stateCard}>
             <i className={`fas fa-spinner fa-spin ${styles.stateIcon}`} />
             <p className={styles.stateTitle}>{t("state.loading")}</p>
-          </section>
-        ) : state === "unauthorized" ? (
-          <section className={styles.stateCard}>
-            <i className={`fas fa-user-lock ${styles.stateIconMuted}`} />
-            <p className={styles.stateTitle}>{t("state.loginRequired")}</p>
-            <p className={styles.stateHint}>{t("state.loginRequiredHint")}</p>
-            <Link className={styles.loginButton} href="/login">
-              <i className="fas fa-right-to-bracket" /> {t("state.loginAction")}
-            </Link>
           </section>
         ) : state === "invalid" || state === "ended" ? (
           <section className={styles.stateCard}>
@@ -129,33 +125,83 @@ export function PublicAttendanceSignPage() {
                   ? t("session.endsAt", { time: formatDateTime(activity.endsAt, t("common.timeFallback")) })
                   : t("session.endsAtFallback")}
               </p>
+              <p className={styles.sessionEndsAt}>
+                <i className="fas fa-user-check" />
+                {t("session.progress", {
+                  checked: activity.checkedInCount,
+                  total: activity.totalMembers
+                })}
+              </p>
             </div>
 
-            {!activity.memberOfClub ? (
+            {openScope ? (
+              <p className={styles.notice}>
+                <i className="fas fa-hand-pointer" /> {t("notice.openScope")}
+              </p>
+            ) : !activity.memberOfClub ? (
               <p className={styles.notice}>
                 <i className="fas fa-circle-info" /> {t("notice.notMember")}
               </p>
-            ) : (
+            ) : null}
+
+            {activity.memberOfClub && !activity.checkedIn ? (
+              <button
+                type="button"
+                className={styles.selfAction}
+                disabled={submitting}
+                onClick={() => void handleSelfCheckIn()}
+              >
+                <i className="fas fa-user-check" />
+                {submitting ? t("action.submitting") : t("action.selfCheckIn")}
+              </button>
+            ) : null}
+
+            {activity.memberOfClub && activity.checkedIn ? (
               <p className={styles.notice}>
-                <i className="fas fa-hand-pointer" /> {t("notice.selfOnly")}
+                <i className="fas fa-circle-check" /> {t("notice.alreadyCheckedIn")}
               </p>
-            )}
+            ) : null}
 
-            <div className={styles.memberGrid}>
-              {members.map((member) => (
-                <MemberTile
-                  key={member.studentUserId}
-                  member={member}
-                  disabled={!canCheckIn || !member.currentUser || member.checkedIn || submitting}
-                  busy={submitting && member.currentUser}
-                  onCheckIn={() => void handleCheckIn()}
-                  t={t}
-                />
-              ))}
-            </div>
-
-            {!members.length ? (
-              <p className={styles.notice}>{t("notice.emptyMembers")}</p>
+            {openScope ? (
+              <div className={styles.proxySection}>
+                <h3 className={styles.proxyTitle}>{t("proxy.title")}</h3>
+                <p className={styles.proxyHint}>
+                  {scope === "PUBLIC" && !activity.currentUserId
+                    ? t("proxy.hintAnonymous")
+                    : t("proxy.hint")}
+                </p>
+                {scope === "CLUB_OPEN" && !activity.currentUserId ? (
+                  <Link className={styles.loginButton} href={`/login?redirect=/attendance/sign/${encodeURIComponent(token)}`}>
+                    <i className="fas fa-right-to-bracket" /> {t("state.loginAction")}
+                  </Link>
+                ) : (
+                  <>
+                    <div className={styles.proxyFields}>
+                      <input
+                        className={styles.proxyInput}
+                        value={proxyClassName}
+                        placeholder={t("proxy.classPlaceholder")}
+                        onChange={(event) => setProxyClassName(event.target.value)}
+                      />
+                      <input
+                        className={styles.proxyInput}
+                        value={proxyStudentName}
+                        placeholder={t("proxy.namePlaceholder")}
+                        onChange={(event) => setProxyStudentName(event.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.proxySubmit}
+                      disabled={submitting}
+                      onClick={() => void handleProxyCheckIn()}
+                    >
+                      <i className={`fas ${submitting ? "fa-spinner fa-spin" : "fa-user-pen"}`} />
+                      {submitting ? t("action.submitting") : t("proxy.submit")}
+                    </button>
+                  </>
+                )}
+              </div>
             ) : null}
 
             {errorMessage ? (
@@ -169,18 +215,35 @@ export function PublicAttendanceSignPage() {
     </main>
   );
 
+  async function requestAttendance(path: string, method: "GET" | "POST", body?: CheckInBody) {
+    let headers: Record<string, string> = {};
+    try {
+      const accessToken = await getValidAccessToken();
+      if (accessToken) {
+        headers = { Authorization: `Bearer ${accessToken}` };
+      }
+    } catch {
+      headers = {};
+    }
+    if (body) {
+      headers["Content-Type"] = "application/json";
+    }
+    return fetch(path, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store"
+    });
+  }
+
   async function loadActivity(shareToken: string) {
     setState("loading");
     setStateMessage("");
     try {
-      const response = await authorizedFetch(
+      const response = await requestAttendance(
         `/api/attendance/sessions/${encodeURIComponent(shareToken)}`,
-        { cache: "no-store" }
+        "GET"
       );
-      if (!response) {
-        setState("unauthorized");
-        return;
-      }
       const payload = (await response.json().catch(() => null)) as ActivityResponse | null;
 
       if (!response.ok || payload?.success !== true || !payload.data) {
@@ -201,12 +264,8 @@ export function PublicAttendanceSignPage() {
     }
   }
 
-  async function handleCheckIn() {
+  async function handleSelfCheckIn() {
     if (!activity || submitting) {
-      return;
-    }
-    if (!activity.memberOfClub) {
-      setErrorMessage(t("notice.notMember"));
       return;
     }
     if (activity.checkedIn) {
@@ -217,14 +276,10 @@ export function PublicAttendanceSignPage() {
     setSubmitting(true);
     setErrorMessage("");
     try {
-      const response = await authorizedFetch(`/api/attendance/sessions/${encodeURIComponent(token)}/check-in`, {
-        method: "POST",
-        cache: "no-store"
-      });
-      if (!response) {
-        setState("unauthorized");
-        return;
-      }
+      const response = await requestAttendance(
+        `/api/attendance/sessions/${encodeURIComponent(token)}/check-in`,
+        "POST"
+      );
       const payload = (await response.json().catch(() => null)) as ActivityResponse | null;
 
       if (!response.ok || payload?.success !== true || !payload.data) {
@@ -240,57 +295,43 @@ export function PublicAttendanceSignPage() {
       setSubmitting(false);
     }
   }
-}
 
-function MemberTile({
-  member,
-  disabled,
-  busy,
-  onCheckIn,
-  t
-}: {
-  member: AttendanceActivityMember;
-  disabled: boolean;
-  busy: boolean;
-  onCheckIn: () => void;
-  t: ReturnType<typeof useT>;
-}) {
-  const initial = (member.displayName || "").trim().charAt(0) || "#";
-  const classText = classLabel(member, t);
+  async function handleProxyCheckIn() {
+    if (!activity || submitting) {
+      return;
+    }
+    const className = proxyClassName.trim();
+    const studentName = proxyStudentName.trim();
+    if (!className || !studentName) {
+      setErrorMessage(t("proxy.missingFields"));
+      return;
+    }
 
-  return (
-    <button
-      type="button"
-      className={[
-        styles.memberTile,
-        member.checkedIn ? styles.memberTileChecked : "",
-        member.currentUser ? styles.memberTileSelf : "",
-        disabled ? styles.memberTileDisabled : ""
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      disabled={disabled}
-      onClick={onCheckIn}
-    >
-      <span className={styles.avatar}>{initial}</span>
-      <span className={styles.memberName}>{member.displayName || t("common.authorFallback")}</span>
-      <span className={styles.memberMeta}>{classText}</span>
-      {member.currentUser ? <span className={styles.selfBadge}>{t("member.self")}</span> : null}
-      {member.checkedIn ? (
-        <span className={styles.checkBadge}>
-          <i className={`fas ${busy ? "fa-spinner fa-spin" : "fa-circle-check"}`} />
-          {t("member.checkedIn")}
-        </span>
-      ) : null}
-    </button>
-  );
-}
+    setSubmitting(true);
+    setErrorMessage("");
+    try {
+      const response = await requestAttendance(
+        `/api/attendance/sessions/${encodeURIComponent(token)}/check-in`,
+        "POST",
+        { className, studentName }
+      );
+      const payload = (await response.json().catch(() => null)) as ActivityResponse | null;
 
-function classLabel(member: AttendanceActivityMember, t: ReturnType<typeof useT>) {
-  const gradeKey = `common.gradeLabels.${member.grade}`;
-  const gradeLabel = member.grade ? t(gradeKey) : "";
-  const parts = [gradeLabel === gradeKey ? "" : gradeLabel, member.className].filter(Boolean);
-  return parts.join(" ") || t("common.classFallback");
+      if (!response.ok || payload?.success !== true || !payload.data) {
+        setErrorMessage(payload?.message || t("state.checkInFailed"));
+        return;
+      }
+
+      setActivity(payload.data);
+      setProxyClassName("");
+      setProxyStudentName("");
+      setState("success");
+    } catch {
+      setErrorMessage(t("state.networkFailed"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 }
 
 function formatDateTime(value: string | null, fallback: string) {

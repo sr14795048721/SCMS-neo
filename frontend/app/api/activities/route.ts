@@ -11,6 +11,8 @@ type BackendActivity = {
   endTime?: string | null;
   capacity?: number;
   status?: string;
+  activityType?: string;
+  registrationApprovalRequired?: boolean;
   createdBy?: number;
   createdAt?: string | null;
 };
@@ -38,6 +40,8 @@ function normalizeActivity(item?: BackendActivity | null) {
     endTime: item?.endTime ? String(item.endTime) : null,
     capacity: Number(item?.capacity || 0),
     status: String(item?.status || ""),
+    activityType: item?.activityType === "ATTENDANCE" ? "ATTENDANCE" : "NORMAL",
+    registrationApprovalRequired: Boolean(item?.registrationApprovalRequired),
     createdBy: Number(item?.createdBy || 0),
     createdAt: item?.createdAt ? String(item.createdAt) : null
   };

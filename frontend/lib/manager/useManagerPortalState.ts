@@ -132,9 +132,8 @@ async function handleAuthStatus(
   }
 
   if (status === 403) {
-    clearCachedManagerProfile();
+    // i18n-allow: 403 means permission denied, not session expiry; keep the manager logged in.
     notify.error(tPortal("auth.noPermission"));
-    router.replace("/login");
     return false;
   }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { authorizedFetch } from "../auth/client";
-import { CreateAttendanceSessionPayload } from "./attendanceTypes";
 
 export async function fetchManagerAttendanceSessionsRequest(clubId: number) {
   return authorizedFetch(`/api/manager/clubs/${clubId}/attendance-sessions`, {
@@ -10,14 +9,19 @@ export async function fetchManagerAttendanceSessionsRequest(clubId: number) {
   });
 }
 
-export async function createManagerAttendanceSessionRequest(clubId: number, payload: CreateAttendanceSessionPayload) {
+export async function createManagerAttendanceSessionRequest(
+  clubId: number,
+  payload: {
+    title: string;
+    scoreRuleId: number;
+    endsAt?: string | null;
+    activityId?: number | null;
+  }
+) {
   return authorizedFetch(`/api/manager/clubs/${clubId}/attendance-sessions`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload),
-    cache: "no-store"
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
   });
 }
 

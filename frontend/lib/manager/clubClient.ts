@@ -146,6 +146,21 @@ export async function updateManagerClubMemberDutyRequest(
   });
 }
 
+export async function updateManagerClubMemberPermissionsRequest(
+  clubId: number,
+  studentUserId: number,
+  permissions: string[]
+) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}/permissions`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ permissions }),
+    cache: "no-store"
+  });
+}
+
 export async function updateManagerClubMemberLabelRequest(
   clubId: number,
   studentUserId: number,
@@ -164,6 +179,24 @@ export async function updateManagerClubMemberLabelRequest(
 export async function removeManagerClubMemberRequest(clubId: number, studentUserId: number) {
   return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}`, {
     method: "DELETE",
+    cache: "no-store"
+  });
+}
+
+export async function resetManagerClubMemberPasswordRequest(clubId: number, studentUserId: number, newPassword: string) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}/password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ newPassword }),
+    cache: "no-store"
+  });
+}
+
+export async function unbanManagerClubMemberLoginRequest(clubId: number, studentUserId: number) {
+  return authorizedFetch(`/api/manager/clubs/${clubId}/members/${studentUserId}/login-unban`, {
+    method: "POST",
     cache: "no-store"
   });
 }

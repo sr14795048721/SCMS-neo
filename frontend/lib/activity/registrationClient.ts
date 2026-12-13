@@ -8,3 +8,15 @@ export async function fetchActivityRegistrationsRequest(activityId: number) {
     cache: "no-store"
   });
 }
+
+export async function reviewActivityRegistrationRequest(
+  activityId: number,
+  registrationId: number,
+  approved: boolean
+) {
+  return authorizedFetch(`/api/activities/${activityId}/registrations/${registrationId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ approved })
+  });
+}

@@ -29,11 +29,14 @@
     "registeredHint": "\u4f60\u5df2\u5b8c\u6210\u62a5\u540d\u7684\u8fd1\u671f\u6d3b\u52a8\u6570\u91cf"
   },
   "manage": {
-    "titleIdle": "\u6d3b\u52a8\u7f16\u8f91",
-    "titleEditing": "\u6b63\u5728\u7f16\u8f91\u6d3b\u52a8",
-    "descriptionIdle": "\u4f60\u5177\u6709\u6d3b\u52a8\u7ba1\u7406\u6743\u9650\uff0c\u53ef\u4ee5\u4ece\u4e0b\u65b9\u6d3b\u52a8\u5361\u7247\u8fdb\u5165\u7f16\u8f91\u72b6\u6001\u3002",
-    "descriptionEditing": "\u4ec5\u80fd\u4fee\u6539\u4f60\u6240\u5728\u793e\u56e2\u7684\u6d3b\u52a8\uff0c\u4e0d\u652f\u6301\u521b\u5efa\u65b0\u6d3b\u52a8\u3002",
-    "empty": "\u8bf7\u5148\u5728\u4e0b\u65b9\u6d3b\u52a8\u5217\u8868\u4e2d\u9009\u62e9\u4e00\u573a\u6d3b\u52a8\u8fdb\u884c\u7f16\u8f91\u3002",
+    "titleIdle": "活动编辑",
+    "titleEditing": "正在编辑活动",
+    "titleCreating": "新建活动",
+    "createAction": "新建活动",
+    "descriptionIdle": "你拥有活动管理权限，可以新建活动，或从下方活动卡片进入编辑状态。",
+    "descriptionEditing": "仅能修改你所在社团的活动信息。",
+    "descriptionCreating": "填写以下表单创建一场新活动，创建后立即发布到社团活动列表。",
+    "empty": "请先在下方活动列表中选择一场活动进行编辑，或直接新建一场活动。",
     "fields": {
       "title": "\u6d3b\u52a8\u6807\u9898",
       "location": "\u6d3b\u52a8\u5730\u70b9",
@@ -43,9 +46,11 @@
       "description": "\u6d3b\u52a8\u7b80\u4ecb"
     },
     "actions": {
-      "save": "\u4fdd\u5b58\u4fee\u6539",
-      "saving": "\u4fdd\u5b58\u4e2d...",
-      "cancel": "\u53d6\u6d88\u7f16\u8f91"
+      "save": "保存修改",
+      "saving": "保存中...",
+      "create": "创建活动",
+      "openCreator": "新建活动",
+      "cancel": "取消编辑"
     },
     "validation": {
       "invalid": "\u8bf7\u5148\u5b8c\u6574\u586b\u5199\u6d3b\u52a8\u8868\u5355"
@@ -63,6 +68,7 @@
     "registerAction": "\u62a5\u540d\u6d3b\u52a8",
     "cancelAction": "\u53d6\u6d88\u62a5\u540d",
     "checkInAction": "\u4eca\u65e5\u7b7e\u5230",
+    "attendanceBadge": "签到活动",
     "editAction": "\u7f16\u8f91\u6d3b\u52a8",
     "viewRosterAction": "\u67e5\u770b\u62a5\u540d\u540d\u5355",
     "hideRosterAction": "\u6536\u8d77\u62a5\u540d\u540d\u5355",
@@ -73,9 +79,64 @@
     "registrationsCount": "\u5df2\u52a0\u8f7d {count} \u4eba",
     "registrationsLoading": "\u6b63\u5728\u52a0\u8f7d\u62a5\u540d\u540d\u5355...",
     "registrationsEmpty": "\u5f53\u524d\u8fd8\u6ca1\u6709\u5b66\u751f\u62a5\u540d\u8fd9\u573a\u6d3b\u52a8\u3002",
+    "withdrawAction": "撤回申请",
+    "approvalBadge": "报名需审批",
+    "recurringWeekly": "每周活动（{days}）",
+    "recurringMonthly": "每月活动（{days}日）",
+    "weekdayLabel": "{day}号",
+    "weekdays": {
+      "1": "周一",
+      "2": "周二",
+      "3": "周三",
+      "4": "周四",
+      "5": "周五",
+      "6": "周六",
+      "7": "周日"
+    },
+    "attendance": {
+      "title": "签到管理",
+      "manage": "签到管理",
+      "hide": "收起签到管理",
+      "loading": "正在加载签到信息...",
+      "sessionCount": "共 {count} 个场次",
+      "statusOpen": "签到中",
+      "statusEnded": "已结束",
+      "checkedSummary": "已签到 {checked}/{total} 人",
+      "endsAt": "截止 {time}",
+      "copyLink": "复制签到链接",
+      "linkCopied": "签到链接已复制",
+      "linkCopyFailed": "签到链接复制失败，请手动复制",
+      "viewMembers": "查看签到名单",
+      "end": "结束签到",
+      "ending": "结束中...",
+      "ended": "签到已结束并完成结算",
+      "endFailed": "结束签到失败",
+      "openToday": "开启今日签到",
+      "opening": "开启中...",
+      "opened": "签到场次已开启",
+      "openFailed": "开启签到失败",
+      "noScoreRule": "该活动未配置签到积分规则，无法开启签到",
+      "empty": "当前活动还没有签到场次。",
+      "loadFailed": "签到信息加载失败",
+      "memberCheckedIn": "已签到",
+      "memberNotCheckedIn": "未签到"
+    },
     "status": {
       "registered": "\u5df2\u62a5\u540d",
+      "pendingApproval": "待审批",
       "open": "\u62a5\u540d\u4e2d"
+    },
+    "registrationStatus": {
+      "pending": "待审批",
+      "registered": "已通过"
+    },
+    "registrationReview": {
+      "approve": "通过",
+      "reject": "拒绝",
+      "reviewing": "处理中...",
+      "approved": "已通过该报名",
+      "rejected": "已拒绝该报名",
+      "failed": "报名审批失败"
     },
     "meta": {
       "time": "\u65f6\u95f4",
@@ -86,8 +147,12 @@
     "activityActionFailed": "\u6d3b\u52a8\u64cd\u4f5c\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5",
     "activityCanceled": "\u5df2\u53d6\u6d88\u6d3b\u52a8\u62a5\u540d",
     "activityRegistered": "\u6d3b\u52a8\u62a5\u540d\u6210\u529f",
+    "activitySubmitted": "报名已提交，等待社团审批",
+    "activityWithdrawn": "已撤回报名申请",
     "activityUpdated": "\u6d3b\u52a8\u4fe1\u606f\u5df2\u66f4\u65b0",
     "activityUpdateFailed": "\u6d3b\u52a8\u4fe1\u606f\u66f4\u65b0\u5931\u8d25",
+    "activityCreated": "\u6d3b\u52a8\u5df2\u521b\u5efa\u5e76\u53d1\u5e03",
+    "activityCreateFailed": "\u6d3b\u52a8\u521b\u5efa\u5931\u8d25",
     "activityRosterFailed": "\u62a5\u540d\u540d\u5355\u52a0\u8f7d\u5931\u8d25"
   },
   "table": {
@@ -97,7 +162,15 @@
       "studentNo": "\u5b66\u53f7",
       "grade": "\u5e74\u7ea7",
       "className": "\u73ed\u7ea7",
-      "registeredAt": "\u62a5\u540d\u65f6\u95f4"
+      "registeredAt": "\u62a5\u540d\u65f6\u95f4",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "attendance": {
+      "displayName": "姓名",
+      "className": "班级",
+      "checkInAt": "签到时间",
+      "status": "状态"
     }
   }
 }

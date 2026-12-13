@@ -24,6 +24,11 @@ type BackendActivity = {
   endTime?: string | null;
   capacity?: number;
   status?: string;
+  activityType?: string;
+  registrationApprovalRequired?: boolean;
+  attendanceScoreRuleId?: number | null;
+  recurringType?: string;
+  recurringDays?: number[] | null;
   createdBy?: number;
   createdAt?: string | null;
   openAttendanceShareToken?: string | null;
@@ -46,6 +51,11 @@ function normalizeActivity(item?: BackendActivity | null) {
     endTime: item?.endTime ? String(item.endTime) : null,
     capacity: Number(item?.capacity || 0),
     status: String(item?.status || ""),
+    activityType: item?.activityType === "ATTENDANCE" ? "ATTENDANCE" : "NORMAL",
+    registrationApprovalRequired: Boolean(item?.registrationApprovalRequired),
+    attendanceScoreRuleId: item?.attendanceScoreRuleId ? Number(item.attendanceScoreRuleId) : null,
+    recurringType: String(item?.recurringType || "NONE"),
+    recurringDays: Array.isArray(item?.recurringDays) ? item.recurringDays.map(Number) : [],
     createdBy: Number(item?.createdBy || 0),
     createdAt: item?.createdAt ? String(item.createdAt) : null,
     openAttendanceShareToken: item?.openAttendanceShareToken ? String(item.openAttendanceShareToken) : null
@@ -102,7 +112,7 @@ export async function proxyStudentActivities(request: Request, failure: FailureC
 export async function proxyStudentActivityMutation(
   request: Request,
   targetPath: string,
-  method: "PATCH",
+  method: "PATCH" | "POST",
   failure: FailureConfig
 ) {
   const authorization = request.headers.get("authorization");

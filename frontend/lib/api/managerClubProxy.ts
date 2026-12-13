@@ -51,7 +51,10 @@ type BackendClubMember = {
   dutyId?: number | null;
   dutyName?: string;
   dutyPermissions?: string[];
+  extraPermissions?: string[] | null;
   joinedAt?: string | null;
+  revealedPassword?: string | null;
+  loginLocked?: boolean;
 };
 
 type BackendClubDuty = {
@@ -128,7 +131,10 @@ function normalizeClubMember(item?: BackendClubMember | null) {
     dutyId: item?.dutyId == null ? null : Number(item.dutyId),
     dutyName: String(item?.dutyName || ""),
     dutyPermissions: Array.isArray(item?.dutyPermissions) ? item.dutyPermissions.map((permission) => String(permission || "")) : [],
-    joinedAt: item?.joinedAt ? String(item.joinedAt) : null
+    extraPermissions: Array.isArray(item?.extraPermissions) ? item.extraPermissions.map((permission) => String(permission || "")) : [],
+    joinedAt: item?.joinedAt ? String(item.joinedAt) : null,
+    password: String(item?.revealedPassword || ""),
+    loginLocked: item?.loginLocked === true
   };
 }
 
@@ -342,8 +348,41 @@ export async function proxyManagerClubDuties(
   }
 }
 
-export async function proxyManagerClubMemberDuty(
+export async function proxyManagerClubMemberPermissions(
   request: Request,
+  clubId: string,
+  studentUserId: string,
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+  const body = await request.text();
+
+  try {
+    const response = await fetchWithCoreFallback(
+      `/api/v1/managers/me/clubs/${clubId}/members/${studentUserId}/permissions`,
+      {
+        method: "PATCH",
+        headers: createForwardHeaders("application/json", authorization),
+        body,
+        cache: "no-store"
+      }
+    );
+    const data = await parseJsonSafely<BackendResponse<BackendClubMember>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json(
+      { success: true, data: normalizeClubMember(data?.data) },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyManagerClubMemberDuty(  request: Request,
   clubId: string,
   studentUserId: string,
   failure: FailureConfig
@@ -384,6 +423,60 @@ export async function proxyManagerClubMemberLabel(
       method: "PATCH",
       headers: createForwardHeaders("application/json", authorization),
       body,
+      cache: "no-store"
+    });
+    const data = await parseJsonSafely<BackendResponse<null>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyManagerClubMemberPasswordReset(
+  request: Request,
+  clubId: string,
+  studentUserId: string,
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+  const body = await request.text();
+
+  try {
+    const response = await fetchWithCoreFallback(`/api/v1/managers/me/clubs/${clubId}/members/${studentUserId}/password`, {
+      method: "POST",
+      headers: createForwardHeaders("application/json", authorization),
+      body,
+      cache: "no-store"
+    });
+    const data = await parseJsonSafely<BackendResponse<null>>(response);
+
+    if (!response.ok) {
+      return createFailureResponse(response.status, data?.code, data?.message, failure);
+    }
+
+    return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
+  } catch {
+    return createUnavailableResponse(failure);
+  }
+}
+
+export async function proxyManagerClubMemberLoginUnban(
+  request: Request,
+  clubId: string,
+  studentUserId: string,
+  failure: FailureConfig
+) {
+  const authorization = request.headers.get("authorization");
+
+  try {
+    const response = await fetchWithCoreFallback(`/api/v1/managers/me/clubs/${clubId}/members/${studentUserId}/login-unban`, {
+      method: "POST",
+      headers: createForwardHeaders("application/json", authorization),
       cache: "no-store"
     });
     const data = await parseJsonSafely<BackendResponse<null>>(response);

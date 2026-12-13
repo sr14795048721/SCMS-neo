@@ -74,6 +74,12 @@
   resize: vertical;
 }
 
+.fieldHint {
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
 .formActions {
   display: flex;
   flex-wrap: wrap;
@@ -218,6 +224,158 @@
   color: #475569;
 }
 
+.attendanceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.badgeRow .attendanceBadge,
+.badgeRow .approvalBadge,
+.badgeRow .scoreBadge {
+  margin-top: 0;
+}
+
+.approvalBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.scoreBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.recurringBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.recurringDays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.recurringDayChip {
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.recurringDayChipActive {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.statusPending,
+.statusRegistered,
+.statusRejected {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.statusPending {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.statusRegistered {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.statusRejected {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}
+
+.tableActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.approveButton,
+.rejectButton {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.approveButton {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.rejectButton {
+  background: rgba(153, 27, 27, 0.1);
+  color: #991b1b;
+}
+
+.approveButton:disabled,
+.rejectButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.emptyValue {
+  color: #94a3b8;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -255,6 +413,18 @@
   background: rgba(255, 255, 255, 0.88);
   color: #64748b;
   text-align: center;
+}
+
+.attendanceShare {
+  display: block;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px dashed rgba(148, 163, 184, 0.5);
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  word-break: break-all;
 }
 
 .tableWrap {

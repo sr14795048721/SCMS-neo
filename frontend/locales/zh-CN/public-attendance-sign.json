@@ -5,7 +5,7 @@
   },
   "page": {
     "title": "社团签到",
-    "subtitle": "登录后点击属于自己的头像即可签到，不能代替他人签到。"
+    "subtitle": "签到活动按组织者设置的范围开放，部分活动无需登录即可凭姓名班级签到。"
   },
   "state": {
     "loading": "正在加载签到活动...",
@@ -27,10 +27,24 @@
     "endsAtFallback": "未设置截止时间，将于今天 23:59 自动结束"
   },
   "notice": {
-    "notMember": "你不是该社团的正式成员，无法参与本次签到。",
+    "notMember": "你不是该社团成员，无法参与本次签到。",
     "selfOnly": "请点击属于自己的头像完成签到，系统会校验本人身份。",
+    "openScope": "本次活动开放代签：点击下方按钮为自己签到，或输入班级和姓名为他人签到。",
     "emptyMembers": "当前活动还没有可签到的成员。",
     "alreadyCheckedIn": "你已完成签到，无需重复操作。"
+  },
+  "action": {
+    "selfCheckIn": "为我签到",
+    "submitting": "签到中..."
+  },
+  "proxy": {
+    "title": "为他人签到",
+    "hint": "输入对方的班级和姓名完成代签，系统会按姓名班级匹配社团成员。",
+    "hintAnonymous": "无需登录，输入签到人的班级和姓名即可完成签到。",
+    "classPlaceholder": "班级（如：高一 1 班）",
+    "namePlaceholder": "姓名",
+    "submit": "确认签到",
+    "missingFields": "请填写班级和姓名后再签到"
   },
   "member": {
     "self": "我",

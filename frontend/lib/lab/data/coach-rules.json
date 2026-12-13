@@ -1,0 +1,7 @@
+[
+  { "pattern": "原理|动画|数据手册", "focus": "principle" },
+  { "pattern": "接线|电阻|面包板|杜邦|短路|插在|接在", "focus": "wiring" },
+  { "pattern": "测验|答题|选择题|回答", "focus": "quiz" },
+  { "pattern": "板卡|拖动|旋转|芯片|USB|板载|元件|按键帽", "focus": "board" },
+  { "pattern": "代码|delay|改成|修改|编写|变量|函数|循环|Serial|println|打印", "focus": "code" }
+]

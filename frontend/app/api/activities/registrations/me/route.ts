@@ -7,6 +7,11 @@ type BackendResponse<T> = {
   data?: T;
 };
 
+type BackendMyRegistration = {
+  activityId?: number;
+  status?: string;
+};
+
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
   Pragma: "no-cache",
@@ -22,7 +27,7 @@ export async function GET(request: Request) {
       headers: createProxyHeaders(authorization),
       cache: "no-store"
     });
-    const data = await parseJsonSafely<BackendResponse<number[]>>(response);
+    const data = await parseJsonSafely<BackendResponse<BackendMyRegistration[]>>(response);
 
     if (!response.ok) {
       return NextResponse.json(
@@ -38,10 +43,20 @@ export async function GET(request: Request) {
       );
     }
 
+    const registrations = Array.isArray(data?.data)
+      ? data.data
+          .map((item) => ({
+            activityId: Number(item?.activityId || 0),
+            status: String(item?.status || "")
+          }))
+          .filter((item) => item.activityId > 0)
+      : [];
+
     return NextResponse.json(
       {
         success: true,
-        activityIds: Array.isArray(data?.data) ? data.data.map((item) => Number(item || 0)).filter(Boolean) : []
+        registrations,
+        activityIds: registrations.filter((item) => item.status === "REGISTERED").map((item) => item.activityId)
       },
       { headers: NO_STORE_HEADERS }
     );

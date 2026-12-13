@@ -17,6 +17,7 @@ type BackendResponse<T> = {
 type BackendAttendanceSessionSummary = {
   sessionId?: number;
   clubId?: number;
+  activityId?: number;
   title?: string;
   scoreRuleId?: number;
   scoreRuleName?: string;
@@ -94,6 +95,7 @@ function normalizeSummary(item?: BackendAttendanceSessionSummary | null) {
   return {
     sessionId: Number(item?.sessionId || 0),
     clubId: Number(item?.clubId || 0),
+    activityId: Number(item?.activityId || 0),
     title: String(item?.title || ""),
     scoreRuleId: Number(item?.scoreRuleId || 0),
     scoreRuleName: String(item?.scoreRuleName || ""),

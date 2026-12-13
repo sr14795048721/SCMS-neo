@@ -35,3 +35,10 @@ export async function markNotificationReadRequest(notificationId: number) {
     cache: "no-store"
   });
 }
+
+export async function markAllNotificationsReadRequest() {
+  return authorizedFetch("/api/notifications/read-all", {
+    method: "POST",
+    cache: "no-store"
+  });
+}

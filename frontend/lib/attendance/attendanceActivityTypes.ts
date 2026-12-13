@@ -14,6 +14,7 @@ export type AttendanceActivity = {
   clubName: string;
   title: string;
   status: string;
+  attendanceScope: "SELF" | "CLUB_OPEN" | "PUBLIC";
   endsAt: string | null;
   scoreRuleName: string;
   scoreDelta: number;

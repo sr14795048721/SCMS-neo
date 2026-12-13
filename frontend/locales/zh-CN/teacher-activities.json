@@ -27,13 +27,45 @@
       "startTime": "\u5f00\u59cb\u65f6\u95f4",
       "endTime": "\u7ed3\u675f\u65f6\u95f4",
       "capacity": "\u62a5\u540d\u4e0a\u9650",
-      "description": "\u6d3b\u52a8\u7b80\u4ecb"
+      "description": "\u6d3b\u52a8\u7b80\u4ecb",
+      "activityType": "活动类型",
+      "activityTypeNormal": "普通活动",
+      "activityTypeAttendance": "签到活动",
+      "attendanceScoreRule": "签到积分规则",
+      "attendanceScoreRulePlaceholder": "请选择积分规则",
+      "attendanceScoreRuleHint": "发布签到活动时会自动开启当日签到场次，并在活动结束后按该规则结算积分。",
+      "attendanceScope": "签到范围",
+      "attendanceScopeSelf": "仅限本人签到",
+      "attendanceScopeClubOpen": "社团内公开（可代签）",
+      "attendanceScopePublic": "完全公开（免登录签到）",
+      "attendanceScopeHint": "公开范围越大越方便现场签到：社团内公开允许任何登录用户输入姓名班级代签；完全公开时无需登录也能凭姓名班级签到，活动会同步展示在官网首页。",
+      "registrationApprovalRequired": "报名需审批",
+      "registrationApprovalRequiredHint": "开启后学生报名为待审批状态，需由社团老师或学生干部审核通过后才正式报名成功。",
+      "completionScoreRule": "活动积分规则",
+      "completionScoreRulePlaceholder": "不设置积分",
+      "completionScoreRuleHint": "活动关闭时，对已通过报名的学生统一按该规则加分。",
+      "recurringType": "长期活动",
+      "recurringTypeNone": "单次活动",
+      "recurringTypeWeekly": "每周重复",
+      "recurringTypeMonthly": "每月重复",
+      "recurringTypeHint": "长期活动会在选定的日期自动开启当日签到场次，场次在当天 23:59 自动结束并结算。",
+      "weekdays": {
+        "1": "周一",
+        "2": "周二",
+        "3": "周三",
+        "4": "周四",
+        "5": "周五",
+        "6": "周六",
+        "7": "周日"
+      }
     },
     "create": "\u521b\u5efa\u6d3b\u52a8",
     "save": "\u4fdd\u5b58\u4fee\u6539",
     "reset": "\u91cd\u7f6e\u8868\u5355",
     "submitting": "\u63d0\u4ea4\u4e2d...",
     "invalid": "\u8bf7\u5148\u5b8c\u6574\u586b\u5199\u6d3b\u52a8\u8868\u5355",
+    "invalidScoreRule": "签到活动需要选择签到积分规则",
+    "invalidRecurringDays": "长期活动需要至少选择一个开放日期",
     "submitFailed": "\u6d3b\u52a8\u4fdd\u5b58\u5931\u8d25",
     "created": "\u6d3b\u52a8\u5df2\u521b\u5efa",
     "saved": "\u6d3b\u52a8\u5df2\u66f4\u65b0"
@@ -48,7 +80,16 @@
       "time": "\u6d3b\u52a8\u65f6\u95f4",
       "location": "\u6d3b\u52a8\u5730\u70b9",
       "capacity": "\u62a5\u540d\u4e0a\u9650",
-      "registrationCount": "\u5df2\u62a5\u540d"
+      "registrationCount": "\u5df2\u62a5\u540d",
+      "attendanceCount": "\u7b7e\u5230\u8fdb\u5ea6"
+    },
+    "badges": {
+      "attendance": "签到活动",
+      "approvalRequired": "报名需审批",
+      "completionScore": "活动积分：{rule}",
+      "completionScoreGeneric": "活动积分",
+      "recurringWeekly": "每周活动（{days}）",
+      "recurringMonthly": "每月活动（{days}日）"
     },
     "actions": {
       "edit": "\u7f16\u8f91",
@@ -60,12 +101,44 @@
       "loadRosterFailed": "\u62a5\u540d\u540d\u5355\u52a0\u8f7d\u5931\u8d25",
       "failed": "\u6d3b\u52a8\u72b6\u6001\u66f4\u65b0\u5931\u8d25",
       "published": "\u6d3b\u52a8\u5df2\u53d1\u5e03",
-      "closed": "\u6d3b\u52a8\u5df2\u5173\u95ed"
+      "closed": "\u6d3b\u52a8\u5df2\u5173\u95ed",
+      "viewAttendance": "\u67e5\u770b\u7b7e\u5230\u540d\u5355",
+      "hideAttendance": "\u6536\u8d77\u7b7e\u5230\u540d\u5355",
+      "copyAttendanceLink": "\u590d\u5236\u7b7e\u5230\u94fe\u63a5",
+      "attendanceLinkCopied": "\u7b7e\u5230\u94fe\u63a5\u5df2\u590d\u5236",
+      "attendanceLinkCopyFailed": "\u7b7e\u5230\u94fe\u63a5\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236",
+      "endAttendance": "\u7ed3\u675f\u7b7e\u5230",
+      "ending": "\u7ed3\u675f\u4e2d...",
+      "attendanceEnded": "\u7b7e\u5230\u5df2\u7ed3\u675f\u5e76\u5b8c\u6210\u7ed3\u7b97",
+      "endAttendanceFailed": "\u7ed3\u675f\u7b7e\u5230\u5931\u8d25",
+      "loadAttendanceFailed": "\u7b7e\u5230\u540d\u5355\u52a0\u8f7d\u5931\u8d25",
+      "confirmEndAttendanceTitle": "\u7ed3\u675f\u7b7e\u5230\u786e\u8ba4",
+      "confirmEndAttendance": "\u786e\u5b9a\u7ed3\u675f\u300c{title}\u300d\u7684\u7b7e\u5230\u5417\uff1f\u7ed3\u675f\u540e\u4f1a\u7acb\u5373\u6309\u89c4\u5219\u7ed3\u7b97\u79ef\u5206\u3002",
+      "approve": "通过",
+      "reject": "拒绝",
+      "reviewing": "处理中...",
+      "approved": "已通过该报名",
+      "rejected": "已拒绝该报名",
+      "reviewFailed": "报名审批失败"
     },
     "registrationsTitle": "\u62a5\u540d\u540d\u5355",
     "registrationsCount": "\u5df2\u62a5\u540d {count} \u4eba",
     "registrationsLoading": "\u6b63\u5728\u52a0\u8f7d\u62a5\u540d\u540d\u5355...",
-    "registrationsEmpty": "\u5f53\u524d\u8fd8\u6ca1\u6709\u5b66\u751f\u62a5\u540d\u8fd9\u573a\u6d3b\u52a8\u3002"
+    "registrationsEmpty": "\u5f53\u524d\u8fd8\u6ca1\u6709\u5b66\u751f\u62a5\u540d\u8fd9\u573a\u6d3b\u52a8\u3002",
+    "attendanceTitle": "\u7b7e\u5230\u540d\u5355",
+    "attendanceCount": "{checked}/{total} \u4eba\u5df2\u7b7e\u5230",
+    "attendanceLoading": "\u6b63\u5728\u52a0\u8f7d\u7b7e\u5230\u540d\u5355...",
+    "attendanceEmpty": "\u5f53\u524d\u8fd8\u6ca1\u6709\u53ef\u7b7e\u5230\u7684\u6210\u5458\u3002",
+    "attendanceStatus": {
+      "checked": "\u5df2\u7b7e\u5230",
+      "pending": "\u672a\u7b7e\u5230"
+    },
+    "registrationStatus": {
+      "pending": "待审批",
+      "registered": "已通过",
+      "rejected": "未通过",
+      "canceled": "已取消"
+    }
   },
   "table": {
     "registration": {
@@ -74,7 +147,15 @@
       "studentNo": "\u5b66\u53f7",
       "grade": "\u5e74\u7ea7",
       "className": "\u73ed\u7ea7",
-      "registeredAt": "\u62a5\u540d\u65f6\u95f4"
+      "registeredAt": "\u62a5\u540d\u65f6\u95f4",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "attendance": {
+      "displayName": "\u59d3\u540d",
+      "className": "\u73ed\u7ea7",
+      "checkInAt": "\u7b7e\u5230\u65f6\u95f4",
+      "status": "\u72b6\u6001"
     }
   },
   "status": {
@@ -92,6 +173,7 @@
     "timeFallback": "\u65f6\u95f4\u5f85\u5b9a",
     "loginRequired": "\u767b\u5f55\u72b6\u6001\u5df2\u5931\u6548\uff0c\u8bf7\u91cd\u65b0\u767b\u5f55",
     "emptyValue": "\u6682\u65e0",
+    "cancel": "\u53d6\u6d88",
     "gradeLabels": {
       "HIGH_1": "\u9ad8\u4e00",
       "HIGH_2": "\u9ad8\u4e8c",

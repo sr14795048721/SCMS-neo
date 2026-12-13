@@ -167,7 +167,7 @@ const baseMenuItems: MenuItemConfig[] = [
     icon: "fas fa-graduation-cap",
     titleKey: "menu.course.title",
     descriptionKey: "menu.course.description",
-    path: "/scms/course/",
+    path: "/scms/sso/bridge?target=course",
     external: true,
     portalTarget: "course",
     enabled: true
@@ -176,7 +176,7 @@ const baseMenuItems: MenuItemConfig[] = [
     icon: "fas fa-boxes-stacked",
     titleKey: "menu.material.title",
     descriptionKey: "menu.material.description",
-    path: "https://wz.jfxt123.xyz/",
+    path: "/scms/sso/bridge?target=material",
     external: true,
     portalTarget: "material",
     enabled: true

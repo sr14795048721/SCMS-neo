@@ -26,7 +26,6 @@ export type I18nNamespace =
   | "adminCompetitions"
   | "teacherDashboard"
   | "teacherClubs"
-  | "teacherAttendance"
   | "teacherActivities"
   | "teacherNews"
   | "teacherAppWorkspace"
@@ -39,7 +38,8 @@ export type I18nNamespace =
   | "studentScoreRewards"
   | "studentProfile"
   | "publicAttendanceSign"
-  | "teacherVersionChangelog";
+  | "teacherVersionChangelog"
+  | "lab";
 export type MessageMap = Record<string, string>;
 export type NamespaceMessages = Record<I18nNamespace, MessageMap>;
 export type TranslationVars = Record<string, string | number>;

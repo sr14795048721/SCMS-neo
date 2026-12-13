@@ -57,7 +57,10 @@ export type ManagerClubMember = {
   dutyId: number | null;
   dutyName: string;
   dutyPermissions: ClubDutyPermission[];
+  extraPermissions: ClubDutyPermission[];
   joinedAt: string | null;
+  password: string;
+  loginLocked: boolean;
 };
 
 export type ManagerClubJoinRequest = {
