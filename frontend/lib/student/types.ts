@@ -61,6 +61,9 @@ export type StudentActivityMutationPayload = {
   startTime: string;
   endTime: string;
   capacity: number;
+  activityType?: "NORMAL" | "ATTENDANCE";
+  attendanceScoreRuleId?: number | null;
+  registrationApprovalRequired?: boolean;
 };
 
 export type StudentDiscoverClub = {

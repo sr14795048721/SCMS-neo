@@ -34,6 +34,7 @@ import {
 } from "../../lib/manager/attendanceTypes";
 import { useStudentPortalState } from "../../lib/student/useStudentPortalState";
 import { StudentActivityItem, StudentActivityMutationPayload, StudentDiscoverClubsState } from "../../lib/student/types";
+import { CadreScoreRule, fetchCadreSelectableScoreRulesRequest } from "../../lib/student/cadreManagementClient";
 import { paginateItems } from "../../lib/pagination";
 import shellStyles from "../../styles/teacherShell.module.css";
 import styles from "../../styles/studentFeaturePages.module.css";
@@ -94,6 +95,9 @@ type ActivityFormState = {
   startTime: string;
   endTime: string;
   capacity: string;
+  activityType: "NORMAL" | "ATTENDANCE";
+  attendanceScoreRuleId: string;
+  registrationApprovalRequired: boolean;
 };
 
 const EMPTY_DISCOVER_STATE: StudentDiscoverClubsState = {
@@ -109,7 +113,10 @@ const EMPTY_ACTIVITY_FORM: ActivityFormState = {
   location: "",
   startTime: "",
   endTime: "",
-  capacity: "30"
+  capacity: "30",
+  activityType: "NORMAL",
+  attendanceScoreRuleId: "",
+  registrationApprovalRequired: false
 };
 
 export function StudentActivitiesPage() {
@@ -139,6 +146,7 @@ export function StudentActivitiesPage() {
   const [attendanceLoadingActivityId, setAttendanceLoadingActivityId] = useState<number | null>(null);
   const [attendanceActionSessionId, setAttendanceActionSessionId] = useState<number | null>(null);
   const [shareOrigin, setShareOrigin] = useState("");
+  const [scoreRules, setScoreRules] = useState<CadreScoreRule[]>([]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -161,6 +169,24 @@ export function StudentActivitiesPage() {
   const canManageAttendance =
     canManageActivities ||
     Boolean(discoverState.joinedClub?.dutyPermissions.includes("ATTENDANCE_MANAGEMENT"));
+
+  const joinedClubId = discoverState.joinedClub?.clubId;
+  useEffect(() => {
+    if (!portal.authorized || !canManageActivities || !joinedClubId) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const result = await fetchCadreSelectableScoreRulesRequest(joinedClubId);
+      if (cancelled || !result?.ok) {
+        return;
+      }
+      setScoreRules(result.data || []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [portal.authorized, canManageActivities, joinedClubId]);
 
   if (portal.checking) {
     return (
@@ -281,6 +307,55 @@ export function StudentActivitiesPage() {
                       onChange={(event) => setActivityForm((prev) => ({ ...prev, capacity: event.target.value }))}
                     />
                   </label>
+                  <label className={styles.field}>
+                    <span>{t("manage.fields.activityType")}</span>
+                    <select
+                      value={activityForm.activityType}
+                      onChange={(event) =>
+                        setActivityForm((prev) => ({
+                          ...prev,
+                          activityType: event.target.value === "ATTENDANCE" ? "ATTENDANCE" : "NORMAL"
+                        }))
+                      }
+                    >
+                      <option value="NORMAL">{t("manage.fields.typeNormal")}</option>
+                      <option value="ATTENDANCE">{t("manage.fields.typeAttendance")}</option>
+                    </select>
+                  </label>
+                  {activityForm.activityType === "ATTENDANCE" ? (
+                    <label className={styles.field}>
+                      <span>{t("manage.fields.attendanceScoreRule")}</span>
+                      <select
+                        value={activityForm.attendanceScoreRuleId}
+                        onChange={(event) =>
+                          setActivityForm((prev) => ({ ...prev, attendanceScoreRuleId: event.target.value }))
+                        }
+                      >
+                        <option value="">{t("manage.fields.attendanceScoreRulePlaceholder")}</option>
+                        {scoreRules.map((rule) => (
+                          <option key={rule.id} value={String(rule.id)}>
+                            {rule.name}（+{rule.scoreDelta}）
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <label className={styles.field}>
+                      <span>{t("manage.fields.registrationApproval")}</span>
+                      <select
+                        value={activityForm.registrationApprovalRequired ? "yes" : "no"}
+                        onChange={(event) =>
+                          setActivityForm((prev) => ({
+                            ...prev,
+                            registrationApprovalRequired: event.target.value === "yes"
+                          }))
+                        }
+                      >
+                        <option value="no">{t("manage.fields.registrationApprovalOff")}</option>
+                        <option value="yes">{t("manage.fields.registrationApprovalOn")}</option>
+                      </select>
+                    </label>
+                  )}
                   <label className={`${styles.field} ${styles.fieldWide}`}>
                     <span>{t("manage.fields.description")}</span>
                     <textarea
@@ -869,7 +944,10 @@ export function StudentActivitiesPage() {
       location: activity.location || "",
       startTime: toLocalDateTimeInput(activity.startTime),
       endTime: toLocalDateTimeInput(activity.endTime),
-      capacity: String(activity.capacity || 1)
+      capacity: String(activity.capacity || 1),
+      activityType: activity.activityType === "ATTENDANCE" ? "ATTENDANCE" : "NORMAL",
+      attendanceScoreRuleId: activity.attendanceScoreRuleId ? String(activity.attendanceScoreRuleId) : "",
+      registrationApprovalRequired: Boolean(activity.registrationApprovalRequired)
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -892,6 +970,11 @@ export function StudentActivitiesPage() {
 
   async function handleActivitySave() {
     if ((!editingActivityId && !editorOpen) || savingActivity) {
+      return;
+    }
+
+    if (activityForm.activityType === "ATTENDANCE" && !activityForm.attendanceScoreRuleId) {
+      notify.warning(t("manage.validation.attendanceRuleRequired"));
       return;
     }
 
@@ -1241,6 +1324,7 @@ function buildActivityPayload(form: ActivityFormState): StudentActivityMutationP
     return null;
   }
 
+  const attendanceScoreRuleId = Number(form.attendanceScoreRuleId);
   return {
     clubId,
     title: form.title.trim(),
@@ -1248,7 +1332,13 @@ function buildActivityPayload(form: ActivityFormState): StudentActivityMutationP
     location: form.location.trim(),
     startTime,
     endTime,
-    capacity
+    capacity,
+    activityType: form.activityType,
+    attendanceScoreRuleId:
+      form.activityType === "ATTENDANCE" && Number.isFinite(attendanceScoreRuleId) && attendanceScoreRuleId > 0
+        ? attendanceScoreRuleId
+        : null,
+    registrationApprovalRequired: form.activityType === "NORMAL" ? form.registrationApprovalRequired : false
   };
 }
 

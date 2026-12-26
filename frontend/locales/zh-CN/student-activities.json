@@ -43,7 +43,15 @@
       "startTime": "\u5f00\u59cb\u65f6\u95f4",
       "endTime": "\u7ed3\u675f\u65f6\u95f4",
       "capacity": "\u62a5\u540d\u4e0a\u9650",
-      "description": "\u6d3b\u52a8\u7b80\u4ecb"
+      "description": "\u6d3b\u52a8\u7b80\u4ecb",
+      "activityType": "活动类型",
+      "typeNormal": "普通活动",
+      "typeAttendance": "签到活动",
+      "attendanceScoreRule": "签到积分规则",
+      "attendanceScoreRulePlaceholder": "请选择签到加分规则",
+      "registrationApproval": "报名是否需审批",
+      "registrationApprovalOn": "需审批（报名后由干部确认）",
+      "registrationApprovalOff": "不需审批（直接报名成功）"
     },
     "actions": {
       "save": "保存修改",
@@ -53,7 +61,8 @@
       "cancel": "取消编辑"
     },
     "validation": {
-      "invalid": "\u8bf7\u5148\u5b8c\u6574\u586b\u5199\u6d3b\u52a8\u8868\u5355"
+      "invalid": "\u8bf7\u5148\u5b8c\u6574\u586b\u5199\u6d3b\u52a8\u8868\u5355",
+      "attendanceRuleRequired": "签到活动必须选择签到积分规则"
     }
   },
   "list": {
