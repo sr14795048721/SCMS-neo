@@ -40,11 +40,15 @@ export function CourseHome() {
     void refreshKey;
     const items = courses.map((course) => ({
       course,
-      percent: getLessonProgress(course.id, course.steps.length).percent
+      percent: getLessonProgress(course.id, course.steps.length).percent,
+      unlocked: isCourseUnlocked(course, owned)
     }));
-    const next = items.find((item) => item.percent < 100) ?? null;
-    return { items, next };
-  }, [refreshKey]);
+    // Only an unlocked course can be "next": a lesson whose parts the learner
+    // does not own must never be handed out as the thing to continue with.
+    const next = items.find((item) => item.percent < 100 && item.unlocked) ?? null;
+    const lockedCount = items.filter((item) => !item.unlocked).length;
+    return { items, next, lockedCount };
+  }, [refreshKey, owned]);
 
   const toggleComponent = (component: string) => {
     setOwned((previous) =>
@@ -89,6 +93,10 @@ export function CourseHome() {
               </span>
               <i className="fas fa-arrow-right" />
             </Link>
+          ) : learningPath.lockedCount > 0 ? (
+            <span className={styles.pathAllDone}>
+              <i className="fas fa-lock" /> {t("home.pathLocked", { count: learningPath.lockedCount })}
+            </span>
           ) : (
             <span className={styles.pathAllDone}>
               <i className="fas fa-circle-check" /> {t("home.pathDone")}
@@ -108,8 +116,10 @@ export function CourseHome() {
                 <small>
                   {item.percent >= 100 ? (
                     <i className="fas fa-check" />
-                  ) : (
+                  ) : item.unlocked ? (
                     index + 1
+                  ) : (
+                    <i className="fas fa-lock" />
                   )}
                 </small>
                 {item.course.title}

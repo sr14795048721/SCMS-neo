@@ -1,19 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "../../lib/i18n/useT";
 import styles from "../../styles/lab.module.css";
 
 /* One-time guided tour for first-time visitors.
    Explains the four workbench quadrants in order, then dismisses itself.
-   Visibility flag lives in localStorage ("scms.lab.tour.v1"). */
+   Visibility flag lives in localStorage ("scms.lab.tour.v1").
+   Phones stack the quadrants, so the titles drop the corner names there. */
 
 const TOUR_STEPS = ["tour3d", "tourStage", "tourSteps", "tourCode"] as const;
+const NARROW_QUERY = "(max-width: 720px)";
 
 export function TourOverlay({ onClose }: { onClose: () => void }) {
   const t = useT("lab");
   const [step, setStep] = useState(0);
+  const [narrow, setNarrow] = useState(false);
   const last = step === TOUR_STEPS.length - 1;
+
+  useEffect(() => {
+    const query = window.matchMedia(NARROW_QUERY);
+    const sync = () => setNarrow(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   return (
     <div className={styles.tourBackdrop} role="dialog" aria-label={t("workbench.tourAria")}>
@@ -21,7 +32,7 @@ export function TourOverlay({ onClose }: { onClose: () => void }) {
         <p className={styles.tourKicker}>
           {t("workbench.tourKicker", { n: step + 1, total: TOUR_STEPS.length })}
         </p>
-        <h3>{t(`workbench.${TOUR_STEPS[step]}Title`)}</h3>
+        <h3>{t(`workbench.${TOUR_STEPS[step]}Title${narrow ? "Narrow" : ""}`)}</h3>
         <p className={styles.tourDesc}>{t(`workbench.${TOUR_STEPS[step]}Desc`)}</p>
         <div className={styles.tourDots}>
           {TOUR_STEPS.map((item, index) => (

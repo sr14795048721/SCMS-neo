@@ -2437,9 +2437,10 @@
 }
 
 @media (max-width: 1080px) {
-  .quadGrid,
+  /* Tablets keep the four workbench quadrants; only the extras row drops to
+     two columns here. Phones stack everything (see the 720px block). */
   .extrasGrid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .workbenchHead {
@@ -2453,6 +2454,11 @@
 }
 
 @media (max-width: 720px) {
+  .quadGrid,
+  .extrasGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .home,
   .workbench {
     padding: 20px 14px 48px;
@@ -2524,6 +2530,13 @@
   z-index: 60;
   width: 330px;
   max-width: calc(100vw - 32px);
+}
+
+/* Keeps the last row of the page (lesson nav, next lesson) scrollable clear
+   of the expanded dock, which floats above the bottom-right corner. Rendered
+   only while the assistant is open. */
+.coachSpacer {
+  height: 300px;
 }
 
 .coachCard {
@@ -2644,6 +2657,7 @@
   align-items: center;
   gap: 8px;
   border: none;
+  text-decoration: none;
   color: #ffffff;
   background: var(--lab-accent);
   border-radius: 999px;

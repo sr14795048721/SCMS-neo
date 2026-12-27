@@ -45,15 +45,40 @@ export function Workbench({ course, board }: WorkbenchProps) {
   const t = useT("lab");
   const codeKey = `scms.lab.code.${course.id}`;
 
+  // Pins the learner drives from the stage (button, knob). Their display state
+  // follows the inputs; simulation events only report the electrical level.
+  const buttonPins = useMemo(
+    () =>
+      course.sim.parts
+        .filter((part) => part.type === "button" && part.pin)
+        .map((part) => part.pin as string),
+    [course.sim.parts]
+  );
+  const analogInputPins = useMemo(
+    () =>
+      course.sim.parts
+        .filter((part) => part.type === "slider" && part.pin)
+        .map((part) => part.pin as string),
+    [course.sim.parts]
+  );
+  const seedAnalogInputs = useCallback(
+    (source: Record<string, number>) =>
+      Object.fromEntries(analogInputPins.map((pin) => [pin, source[pin] ?? 512])),
+    [analogInputPins]
+  );
+
   const [code, setCode] = useState(course.code_starter);
   const [codeLoaded, setCodeLoaded] = useState(false);
   const [inputs, setInputs] = useState<Record<string, number>>({ ...DEFAULT_INPUTS });
   const [pinStates, setPinStates] = useState<Record<string, number>>({});
-  const [analogStates, setAnalogStates] = useState<Record<string, number>>({});
+  const [analogStates, setAnalogStates] = useState<Record<string, number>>(() =>
+    seedAnalogInputs(DEFAULT_INPUTS)
+  );
   const [rgb, setRgb] = useState({ r: 0, g: 0, b: 0 });
   const [buzzerOn, setBuzzerOn] = useState(false);
   const [serialLines, setSerialLines] = useState<string[]>([]);
   const [events, setEvents] = useState<SimEvent[]>([]);
+  const [inputEvents, setInputEvents] = useState<SimEvent[]>([]);
   const [hasRun, setHasRun] = useState(false);
   const [running, setRunning] = useState(false);
   // 1x replays at wall-clock speed so delay() feels exactly like real hardware.
@@ -157,7 +182,7 @@ export function Workbench({ course, board }: WorkbenchProps) {
   }, [code, codeKey, codeLoaded]);
 
   useEffect(() => {
-    const satisfied = evaluateSteps(course.steps, { events, code, hasRun });
+    const satisfied = evaluateSteps(course.steps, { events, code, hasRun, inputEvents });
     const additions = satisfied.filter((index) => !doneSteps.includes(index));
     if (additions.length === 0) {
       return;
@@ -168,7 +193,7 @@ export function Workbench({ course, board }: WorkbenchProps) {
     setDoneSteps((previous) =>
       Array.from(new Set([...previous, ...additions])).sort((a, b) => a - b)
     );
-  }, [course.id, course.steps, events, code, hasRun, doneSteps]);
+  }, [course.id, course.steps, events, code, hasRun, inputEvents, doneSteps]);
 
   useEffect(() => {
     if (doneSteps.includes(currentStep)) {
@@ -279,7 +304,7 @@ export function Workbench({ course, board }: WorkbenchProps) {
     setHasRun(true);
     setSerialLines([]);
     setPinStates({});
-    setAnalogStates({});
+    setAnalogStates(seedAnalogInputs(inputsRef.current));
     setRgb({ r: 0, g: 0, b: 0 });
     setBuzzerOn(false);
 
@@ -289,7 +314,7 @@ export function Workbench({ course, board }: WorkbenchProps) {
       return;
     }
     startPlayback(result.events);
-  }, [course.id, course.sim.tier, course.sim.circuit, course.board, stopPlayback, startPlayback]);
+  }, [course.id, course.sim.tier, course.sim.circuit, course.board, stopPlayback, startPlayback, seedAnalogInputs]);
 
   runOnceRef.current = handleRun;
 
@@ -346,14 +371,24 @@ export function Workbench({ course, board }: WorkbenchProps) {
     setError(undefined);
     setSerialLines([]);
     setPinStates({});
-    setAnalogStates({});
+    setAnalogStates(seedAnalogInputs(inputsRef.current));
     setRgb({ r: 0, g: 0, b: 0 });
     setBuzzerOn(false);
   };
 
   const handleInputChange = (pin: string, value: number) => {
     setInputs((previous) => ({ ...previous, [pin]: value }));
-    setPinStates((previous) => ({ ...previous, [pin]: value > 0 ? 1 : 0 }));
+    if (analogInputPins.includes(pin)) {
+      setAnalogStates((previous) => ({ ...previous, [pin]: value }));
+    }
+    // Learner-driven input changes are tracked separately from the simulation
+    // event stream, so steps that ask for a click or a knob drag can tell the
+    // two apart. Button inputs report the level the pin would read: held down
+    // pulls it LOW.
+    const event: SimEvent = analogInputPins.includes(pin)
+      ? { at: Date.now(), kind: "analog", pin, value }
+      : { at: Date.now(), kind: "pin", pin, value: value > 0 ? 0 : 1 };
+    setInputEvents((previous) => [...previous.slice(-199), event]);
   };
 
   const toggleStep = (index: number) => {
@@ -366,6 +401,12 @@ export function Workbench({ course, board }: WorkbenchProps) {
     }
     setDoneSteps(markStepDone(course.id, index, course.steps.length).doneSteps);
   };
+
+  const pressedPins = useMemo(
+    () =>
+      Object.fromEntries(buttonPins.map((pin) => [pin, (inputs[pin] ?? 0) > 0 ? 1 : 0])),
+    [buttonPins, inputs]
+  );
 
   const lessonPins = useMemo(() => {
     const pins = new Set<string>();
@@ -488,6 +529,7 @@ export function Workbench({ course, board }: WorkbenchProps) {
             avoidPins={course.avoid_pins ?? []}
             serialLines={serialLines}
             externalParts={externalParts}
+            pressedPins={pressedPins}
             selectedPart={selectedPart}
             onSelectPart={setSelectedPart}
           />
@@ -783,6 +825,11 @@ export function Workbench({ course, board }: WorkbenchProps) {
         currentStep={currentStep}
         stepDone={stepDone}
         completed={completed}
+        quizDone={quizSubmitted}
+        quizCorrect={quizScore}
+        quizTotal={course.quiz.length}
+        nextHref={nextCourse ? `/lab/lesson/${nextCourse.id}` : undefined}
+        nextTitle={nextCourse?.title}
         error={error}
         running={running}
         onNext={coachNext}

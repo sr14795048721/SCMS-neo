@@ -17,9 +17,9 @@
         ]
       },
       "steps": [
-        { "say": "拖动左上角的板卡，把它转一圈，找到 USB 接口和芯片。", "expect": "manual", "auto_check": false, "hint": "按住板卡拖动即可旋转，滚轮可以缩放。" },
-        { "say": "点击板载 LED，读一读它的说明：它接在哪一个引脚？", "expect": "manual", "auto_check": false, "hint": "灯珠在板卡右上角，点击后会弹出元件说明卡。", "focus": "board" },
-        { "say": "点击“运行”，观察 D13 上的灯按节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "在右下角点击“运行”，右上角舞台里的灯会亮灭。" }
+        { "say": "拖动板卡视图里的板子，把它转一圈，找到 USB 接口和芯片。", "expect": "manual", "auto_check": false, "hint": "按住板卡拖动即可旋转，滚轮可以缩放。" },
+        { "say": "点击板载 LED，读一读它的说明：它接在哪一个引脚？", "expect": "manual", "auto_check": false, "hint": "灯珠在板卡左上方、D13 插座旁边（丝印标着 L），点击后会弹出元件说明卡。", "focus": "board" },
+        { "say": "点击“运行”，观察 D13 上的灯按节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "点击代码卡片里的“运行”按钮，仿真舞台里的灯会亮灭。" }
       ],
       "wiring": [["板载 LED", "D13", "无需外接"]],
       "code_explain": [
@@ -65,9 +65,9 @@
         "parts": [{ "type": "led", "pin": "D13", "label": "板载 LED" }]
       },
       "steps": [
-        { "say": "点击运行，观察灯是否按 500 毫秒节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "运行时观察右上角的 LED，它在亮灭之间切换。" },
-        { "say": "把代码里的 delay(500) 改成 delay(200)，再运行一次。", "expect": "code_edit:delay(200)", "auto_check": true, "hint": "有两处 delay(500)，把其中一处改成 200 就能看到节奏变快。" },
-        { "say": "说出 setup 和 loop 各自负责什么，然后完成本课。", "expect": "manual", "auto_check": false }
+        { "say": "点击运行，观察灯是否按 500 毫秒节奏闪烁。", "expect": "led_blink", "auto_check": true, "hint": "运行时观察仿真舞台里的 LED，它在亮灭之间切换。" },
+        { "say": "把代码里的两处 delay(500) 都改成 delay(200)，再运行一次。", "expect": "code_count:delay(200)=2", "auto_check": true, "hint": "代码里有两处 delay(500)，都改成 delay(200) 再运行，闪烁会明显变快。" },
+        { "say": "说出 setup 和 loop 各自负责什么，然后完成本课。", "expect": "manual", "auto_check": false, "focus": "code", "hint": "可以先打开代码卡片上的“读代码”标签看 setup 和 loop 的分工，再用自己的话说出来。" }
       ],
       "wiring": [["板载LED", "D13", "无需外接"]],
       "code_explain": [
@@ -94,8 +94,8 @@
       "avoid_pins": ["D0", "D1"],
       "code_starter": "void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n",
       "quiz": [
-        { "q": "loop() 里的代码会执行几次？", "options": ["1 次", "无限次", "10 次"], "answer": 1 },
-        { "q": "digitalWrite(13, LOW) 会让板载 LED 怎样？", "options": ["变亮", "熄灭", "闪烁"], "answer": 1 }
+        { "q": "loop() 里的代码会执行几次？", "options": ["1 次", "10 次", "无限次"], "answer": 2 },
+        { "q": "digitalWrite(13, LOW) 会让板载 LED 怎样？", "options": ["熄灭", "变亮", "闪烁"], "answer": 0 }
       ],
       "teaching_notes": "先让学生猜 delay 改小会怎样，再运行验证。setup 只跑一次，loop 反复跑，这是 Arduino 的心跳。",
       "i18n": { "en": { "title": "Blink an LED", "summary": "Write your first lines of code and make the onboard LED blink." } }
@@ -110,9 +110,9 @@
       "components": ["led", "resistor"],
       "sim": { "tier": 1, "circuit": "led-d8", "parts": [{ "type": "led", "pin": "D8", "label": "外接 LED" }, { "type": "resistor", "label": "220Ω 电阻" }] },
       "steps": [
-        { "say": "看接线表，找到 D8 与 GND 之间的 LED 和电阻。", "expect": "manual", "auto_check": false },
-        { "say": "点击运行，观察 D8 上的灯按 300 毫秒闪烁。", "expect": "pin:D8:1", "auto_check": true },
-        { "say": "把两个 delay 都改成 100，看看灯闪得更快了吗。", "expect": "code_edit:delay(100)", "auto_check": true }
+        { "say": "看接线表，找到 D8 与 GND 之间的 LED 和电阻。", "expect": "manual", "auto_check": false, "hint": "接线表在页面下方的卡片里：LED 正极经 220Ω 电阻接 D8，负极接 GND。" },
+        { "say": "点击运行，观察 D8 上的灯按 300 毫秒闪烁。", "expect": "blink:D8", "auto_check": true, "hint": "点击代码卡片里的“运行”，仿真舞台上的外接 LED 会亮灭闪烁。" },
+        { "say": "把两个 delay 都改成 100，看看灯闪得更快了吗。", "expect": "code_count:delay(100)=2", "auto_check": true, "hint": "代码里有两处 delay(300)，都改成 delay(100) 再运行。" }
       ],
       "wiring": [["LED 正极", "D8", "经 220Ω 电阻"], ["LED 负极", "GND", "直接连接"]],
       "code_explain": [
@@ -124,7 +124,7 @@
         {
           "lines": [6, 9],
           "title": "与板载灯同款逻辑",
-          "text": "digitalWrite(8, HIGH/LOW) 控制 D8 电平。电流从 8 号脚出发，经过 LED、220Ω 电阻回到 GND，形成回路，灯才会亮。"
+          "text": "digitalWrite(8, HIGH/LOW) 控制 D8 电平。电流从 8 号脚出发，经过 220Ω 电阻、LED 回到 GND，形成回路，灯才会亮。"
         },
         {
           "lines": [7, 9],
@@ -148,7 +148,7 @@
       "avoid_pins": ["D0", "D1"],
       "code_starter": "void setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(8, HIGH);\n  delay(300);\n  digitalWrite(8, LOW);\n  delay(300);\n}\n",
       "quiz": [{ "q": "LED 为什么要串联电阻？", "options": ["让灯更亮", "限制电流防止烧坏", "只是为了好看"], "answer": 1 }],
-      "teaching_notes": "强调长脚为正极。 220Ω 是课堂常用值，阻值太小会烧灯。",
+      "teaching_notes": "强调长脚为正极。220Ω 是课堂常用值，阻值太小会烧灯。",
       "i18n": { "en": { "title": "External LED and resistor", "summary": "Build your first circuit outside the board." } }
     },
     {
@@ -161,9 +161,9 @@
       "components": ["led", "button"],
       "sim": { "tier": 1, "circuit": "button-led", "parts": [{ "type": "button", "pin": "D2", "label": "按键" }, { "type": "led", "pin": "D13", "label": "板载 LED" }] },
       "steps": [
-        { "say": "在仿真舞台点一下按键，观察输入状态变化。", "expect": "button_led", "auto_check": true, "hint": "仿真舞台上的按键可以反复点击，板子视图里的按键也会同步。" },
-        { "say": "运行程序并按住按键：按下时读到 0，代码判断 state == 0 让 D13 点亮。", "expect": "pin:D13:1", "auto_check": true, "focus": "stage" },
-        { "say": "挑战：把 INPUT_PULLUP 改成 INPUT，松开按键看 LED 乱闪——真机上悬空引脚就是这样。", "expect": "code_edit:pinMode(2, INPUT);", "auto_check": true }
+        { "say": "在仿真舞台点一下按键，观察输入状态变化。", "expect": "button_led", "auto_check": true, "hint": "仿真舞台上的按键是开关式的：点一下按下、再点一下松开，板卡视图里的按键也会同步。" },
+        { "say": "运行程序，再点一下仿真舞台的按键让它保持按下：按下时读到 0，代码判断 state == 0 让 D13 点亮。", "expect": "pin:D13:1", "auto_check": true, "focus": "stage", "hint": "舞台按键是开关式的：点一下保持按下，再点一下松开。" },
+        { "say": "挑战：把 INPUT_PULLUP 改成 INPUT，松开按键看 LED 乱闪——真机上悬空引脚就是这样。", "expect": "code_edit:pinMode(2, INPUT);", "auto_check": true, "hint": "把 setup 里的 pinMode(2, INPUT_PULLUP) 改成 pinMode(2, INPUT);（分号别丢），运行后点一下舞台按键让它松开。" }
       ],
       "wiring": [["按键一端", "D2", "信号输入（用内部上拉）"], ["按键另一端", "GND", "接地（按下拉低）"]],
       "code_explain": [
@@ -185,11 +185,11 @@
         {
           "lines": [13, 13],
           "title": "delay(50) 让读数更稳",
-          "text": "每 50 毫秒读一次，既保证响应快，又避开机械触点抖动带来的误判。"
+          "text": "每 50 毫秒读一次，响应足够快，也缩小了触点抖动窗口里误读的机会。要彻底防抖还有专门写法，以后会遇到。"
         }
       ],
       "preview": {
-        "desc": "按住按键 LED 亮、松开灭。这段代码和真实 UNO 的按键接法一致：内部上拉 + 按下读 0。",
+        "desc": "按下按键 LED 亮、松开灭。这段代码和真实 UNO 的按键接法一致：内部上拉 + 按下读 0。",
         "serial": []
       },
       "principle": {
@@ -220,11 +220,11 @@
       "components": ["led", "potentiometer"],
       "sim": { "tier": 1, "circuit": "pwm-led", "parts": [{ "type": "slider", "pin": "A0", "label": "旋钮" }, { "type": "led", "pin": "D9", "label": "调光灯" }, { "type": "screen", "label": "串口读数" }] },
       "steps": [
-        { "say": "拖动仿真舞台的旋钮，看 A0 读数如何变化。", "expect": "pwm_change", "auto_check": true, "focus": "stage" },
-        { "say": "运行程序，灯的亮度应随旋钮改变。", "expect": "analog:D9", "auto_check": true },
-        { "say": "在串口监视器里找到 analogRead 打印的数值。", "expect": "serial:", "auto_check": true }
+        { "say": "拖动仿真舞台的旋钮，看 A0 读数如何变化。", "expect": "pwm_change", "auto_check": true, "focus": "stage", "hint": "拖动舞台里的滑块，下方的数字就是 A0 的读数（0~1023）。" },
+        { "say": "运行程序，灯的亮度应随旋钮改变。", "expect": "analog:D9", "auto_check": true, "hint": "先点“运行”，再拖动旋钮：仿真舞台里的调光灯亮度会跟着变。" },
+        { "say": "在串口监视器里找到 analogRead 打印的数值。", "expect": "serial:", "auto_check": true, "hint": "运行后点开代码卡片上的“串口”标签，最新一行就是读到的数值。" }
       ],
-      "wiring": [["电位器信号脚", "A0", "模拟输入"], ["LED 正极", "D9", "PWM 输出"]],
+      "wiring": [["电位器信号脚", "A0", "模拟输入"], ["电位器两侧脚", "5V / GND", "供电（哪边接 5V 决定旋转方向）"], ["LED 正极", "D9", "PWM 输出"]],
       "code_explain": [
         {
           "lines": [1, 4],
@@ -271,9 +271,9 @@
       "components": ["buzzer", "led"],
       "sim": { "tier": 1, "circuit": "serial-buzzer", "parts": [{ "type": "buzzer", "pin": "D9", "label": "蜂鸣器" }, { "type": "screen", "label": "串口输出" }, { "type": "led", "pin": "D13", "label": "板载 LED" }] },
       "steps": [
-        { "say": "运行程序，听仿真舞台的蜂鸣器是否响起来。", "expect": "buzzer_on", "auto_check": true },
-        { "say": "在串口监视器里看到不断递增的 count 值。", "expect": "serial:count=", "auto_check": true, "focus": "code" },
-        { "say": "把 delay(500) 改成 delay(1000)，数一数节奏变慢多少。", "expect": "code_edit:delay(1000)", "auto_check": true }
+        { "say": "运行程序，听仿真舞台的蜂鸣器是否响起来。", "expect": "buzzer_on", "auto_check": true, "hint": "点击“运行”，仿真舞台上的蜂鸣器图标会亮起，标签从“静音”变成“响”。" },
+        { "say": "在串口监视器里看到不断递增的 count 值。", "expect": "serial:count=", "auto_check": true, "focus": "code", "hint": "点开代码卡片上的“串口”标签，每隔半秒会多出一行 count=…" },
+        { "say": "把 delay(500) 改成 delay(1000)，数一数节奏变慢多少。", "expect": "code_edit:delay(1000)", "auto_check": true, "hint": "loop 末尾有两个 delay(500)，把其中一个改成 delay(1000) 再运行。" }
       ],
       "wiring": [["蜂鸣器正极", "D9", "信号输出"], ["蜂鸣器负极", "GND", "接地"]],
       "code_explain": [
@@ -300,16 +300,16 @@
       "principle": {
         "kind": "buzzer",
         "facts": [
-          ["蜂鸣器类型", "有源 5V", "内置振荡电路，通电即按固定频率响"],
-          ["无源区别", "无振荡电路", "像小喇叭，必须 tone() 送方波，频率定音调"],
-          ["信号引脚", "D9", " digitalWrite 控制有源；tone() 控制无源"],
+          ["蜂鸣器类型", "无源", "像小喇叭，内部没有振荡电路，必须由 tone() 送方波才会响"],
+          ["有源区别", "内置振荡电路", "通电即按固定频率响，用 digitalWrite 开关即可，不会变调"],
+          ["信号引脚", "D9", "tone(9, 频率, 时长) 输出方波；本课用 440Hz"],
           ["音调与频率", "500Hz–2kHz", "频率越高波形越密，听感音调越高"]
         ]
       },
       "avoid_pins": ["D0", "D1"],
       "code_starter": "int count = 0;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(9, OUTPUT);\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  Serial.print(\"count=\");\n  Serial.println(count);\n  count = count + 1;\n  digitalWrite(13, HIGH);\n  tone(9, 440, 100);\n  delay(500);\n  digitalWrite(13, LOW);\n  delay(500);\n}\n",
-      "quiz": [{ "q": "Serial.println(count) 的作用是？", "options": ["点亮 LED", "向电脑发送一行文本", "读取按键"], "answer": 1 }],
-      "teaching_notes": "串口是最便宜的调试工具。 让学生先猜 count 会一直涨到多少。",
+      "quiz": [{ "q": "Serial.println(count) 的作用是？", "options": ["点亮 LED", "读取按键", "向电脑发送一行文本"], "answer": 2 }],
+      "teaching_notes": "串口是最便宜的调试工具。让学生先猜 count 会一直涨到多少。",
       "i18n": { "en": { "title": "Buzzer and serial counter", "summary": "Add sound and text feedback to your program." } }
     },
     {
@@ -322,9 +322,9 @@
       "components": ["rgb"],
       "sim": { "tier": 0, "circuit": "rgb-cycle", "parts": [{ "type": "rgb", "pin": "P7", "label": "RGB 灯" }, { "type": "screen", "label": "状态提示" }] },
       "steps": [
-        { "say": "点击板卡视图里的 RGB 灯，读懂它的引脚说明。", "expect": "manual", "auto_check": false },
-        { "say": "点击运行，观察灯按红、绿、蓝顺序变色。", "expect": "rgb_color", "auto_check": true },
-        { "say": "试着说出 rgbWrite(255, 255, 0) 会显示什么颜色。", "expect": "manual", "auto_check": false }
+        { "say": "点击板卡视图里的 RGB 灯，读懂它的引脚说明。", "expect": "manual", "auto_check": false, "hint": "板卡左侧边缘一排三颗白色小灯就是 RGB 灯，点击其中任意一颗即可。" },
+        { "say": "点击运行，观察灯按红、绿、蓝顺序变色。", "expect": "rgb_cycle", "auto_check": true, "hint": "点击“运行”，仿真舞台上的 RGB 灯会按红、绿、蓝的顺序变色。" },
+        { "say": "试着说出 rgbWrite(255, 255, 0) 会显示什么颜色。", "expect": "manual", "auto_check": false, "focus": "code", "hint": "rgbWrite 的三个参数依次是红、绿、蓝的亮度。(255, 255, 0) 里哪两种颜色开到了最大？猜一猜，再用“读代码”标签核对你的想法。" }
       ],
       "wiring": [["RGB 灯", "P7", "板载，无需外接"]],
       "code_explain": [
@@ -336,7 +336,7 @@
         {
           "lines": [6, 12],
           "title": "三原色轮换",
-          "text": "rgbWrite(红, 绿, 蓝)，每个参数 0~255。(255,0,0) 是红、(0,255,0) 是绿、(0,0,255) 是蓝。试试 (255,255,0)——会得到黄色！"
+          "text": "rgbWrite(红, 绿, 蓝)，每个参数 0~255。(255,0,0) 是红、(0,255,0) 是绿、(0,0,255) 是蓝。把两种颜色同时开大，光就会混合——(255,255,0) 是什么颜色？先猜一猜，再动手验证。"
         },
         {
           "lines": [7, 11],
@@ -364,9 +364,9 @@
       "components": ["rgb", "button"],
       "sim": { "tier": 1, "circuit": "button-rgb", "parts": [{ "type": "button", "pin": "GPIO39", "label": "按键 A" }, { "type": "rgb", "pin": "P7", "label": "RGB 灯" }] },
       "steps": [
-        { "say": "点击仿真舞台的按键 A，确认输入状态会变化。", "expect": "button_led", "auto_check": true },
-        { "say": "运行程序：掌控板按键按下读到 0，代码判断 state == 0 让灯变绿，松开变红。", "expect": "rgb_color", "auto_check": true },
-        { "say": "挑战：把 if (state == 0) 改成 if (state == 1)，看看逻辑反过来会怎样。", "expect": "code_edit:if (state == 1)", "auto_check": true }
+        { "say": "点击仿真舞台的按键 A，确认输入状态会变化。", "expect": "button_led", "auto_check": true, "hint": "点击舞台上的按键 A，标签会在“已按下”和“未按下”之间切换。" },
+        { "say": "运行程序，再点一下仿真舞台的按键让它保持按下：按下读到 0，state == 0 让灯变绿；再点一下松开，灯变红。", "expect": "rgb:0,255,0", "auto_check": true, "hint": "舞台按键是开关式的：点一下保持按下，再点一下松开。" },
+        { "say": "挑战：把 if (state == 0) 改成 if (state == 1)，看看逻辑反过来会怎样。", "expect": "code_edit:if (state == 1)", "auto_check": true, "hint": "改完运行：按下时灯变红、松开时变绿，正好反过来。" }
       ],
       "wiring": [["按键 A", "GPIO39", "板载输入（按下为低电平）"], ["RGB 灯", "P7", "板载输出"]],
       "code_explain": [
@@ -387,7 +387,7 @@
         }
       ],
       "preview": {
-        "desc": "按住按键 A，RGB 灯变绿；松开变红。注意：掌控板按键按下读到 0，和真机行为一致。",
+        "desc": "按下按键 A，RGB 灯变绿；松开变红。注意：掌控板按键按下读到 0，和真机行为一致。",
         "serial": []
       },
       "avoid_pins": [],

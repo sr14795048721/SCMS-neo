@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../../lib/i18n/useT";
 import type { SimPart } from "../../lib/lab/types";
 import styles from "../../styles/lab.module.css";
@@ -28,6 +29,32 @@ export function SimStage({
   onInputChange
 }: SimStageProps) {
   const t = useT("lab");
+
+  // A 100 ms beep inside a 1 s period is easy to miss, so the label latches
+  // "on" for a moment after each tone. Display only — the simulation itself
+  // still reports the exact buzzer state.
+  const [buzzerShown, setBuzzerShown] = useState(false);
+  const buzzerHold = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!buzzerOn) {
+      return;
+    }
+    setBuzzerShown(true);
+    if (buzzerHold.current) {
+      clearTimeout(buzzerHold.current);
+    }
+    buzzerHold.current = setTimeout(() => setBuzzerShown(false), 320);
+  }, [buzzerOn]);
+
+  useEffect(
+    () => () => {
+      if (buzzerHold.current) {
+        clearTimeout(buzzerHold.current);
+      }
+    },
+    []
+  );
 
   const brightnessOf = (part: SimPart) => {
     if (!part.pin) {
@@ -114,10 +141,10 @@ export function SimStage({
               return (
                 <div key={key} className={styles.stageItem}>
                   <i
-                    className={`fas fa-volume-up ${buzzerOn ? styles.buzzerOn : styles.buzzerOff}`}
+                    className={`fas fa-volume-up ${buzzerShown ? styles.buzzerOn : styles.buzzerOff}`}
                   />
                   <span>{part.label}</span>
-                  <small>{buzzerOn ? t("workbench.buzzerOn") : t("workbench.buzzerOff")}</small>
+                  <small>{buzzerShown ? t("workbench.buzzerOn") : t("workbench.buzzerOff")}</small>
                 </div>
               );
             }

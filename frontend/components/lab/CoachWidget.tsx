@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "../../lib/i18n/useT";
 import { inferFocus, type CoachFocus } from "../../lib/lab/coach";
@@ -17,6 +18,14 @@ interface CoachWidgetProps {
   currentStep: number;
   stepDone: boolean;
   completed: boolean;
+  /** The quiz has been submitted — the lesson is fully finished. */
+  quizDone?: boolean;
+  /** Quiz result, so the closing line can be honest about wrong answers. */
+  quizCorrect?: number;
+  quizTotal?: number;
+  /** Next lesson in the path, when there is one. */
+  nextHref?: string;
+  nextTitle?: string;
   error?: SimError;
   running: boolean;
   onNext: () => void;
@@ -37,6 +46,11 @@ export function CoachWidget({
   currentStep,
   stepDone,
   completed,
+  quizDone,
+  quizCorrect,
+  quizTotal,
+  nextHref,
+  nextTitle,
   error,
   running,
   onNext,
@@ -101,90 +115,112 @@ export function CoachWidget({
   }
 
   const showHint = stuck || hintOpen;
+  const quizPerfect = quizTotal !== undefined && quizTotal > 0 && quizCorrect === quizTotal;
 
   return (
-    <div className={styles.coachDock}>
-      <aside className={styles.coachCard} aria-live="polite">
-        <div className={styles.coachHead}>
-          <span className={styles.coachAvatar}>
-            <i className="fas fa-robot" />
-          </span>
-          <div className={styles.coachHeadText}>
-            <strong>{t("workbench.coachTitle")}</strong>
-            <small>{t("workbench.coachStep", { n: currentStep + 1, total: course.steps.length })}</small>
+    <>
+      <div className={styles.coachDock}>
+        <aside className={styles.coachCard} aria-live="polite">
+          <div className={styles.coachHead}>
+            <span className={styles.coachAvatar}>
+              <i className="fas fa-robot" />
+            </span>
+            <div className={styles.coachHeadText}>
+              <strong>{t("workbench.coachTitle")}</strong>
+              <small>
+                {completed
+                  ? t("workbench.coachStepDone")
+                  : t("workbench.coachStep", { n: currentStep + 1, total: course.steps.length })}
+              </small>
+            </div>
+            <button
+              type="button"
+              className={styles.iconButton}
+              onClick={toggleMinimized}
+              aria-label={t("workbench.coachMinimize")}
+            >
+              <i className="fas fa-chevron-down" />
+            </button>
           </div>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={toggleMinimized}
-            aria-label={t("workbench.coachMinimize")}
-          >
-            <i className="fas fa-chevron-down" />
-          </button>
-        </div>
 
-        <div className={styles.coachBody}>
-          {error ? (
-            <>
-              <p className={styles.coachSay}>
-                {t("workbench.coachError", { line: error.line, msg: t(`sim.${error.code}`) })}
-              </p>
-              <p className={styles.coachHint}>{t("workbench.coachErrorFix")}</p>
-              <button type="button" className={styles.coachChip} onClick={onFocus}>
-                <i className="fas fa-code" /> {t(`workbench.${FOCUS_KEY.code}`)}
-              </button>
-            </>
-          ) : completed ? (
-            <>
-              <p className={styles.coachSay}>{t("workbench.coachAllDone")}</p>
-              {course.quiz.length > 0 ? (
-              <button type="button" className={styles.coachChip} onClick={onFocus}>
-                <i className="fas fa-circle-question" /> {t(`workbench.${FOCUS_KEY.quiz}`)}
-              </button>
-              ) : null}
-            </>
-          ) : stepDone ? (
-            <>
-              <p className={styles.coachSay}>
-                <i className="fas fa-circle-check" /> {t("workbench.coachDone")}
-              </p>
-              {!isLast ? (
-                <button type="button" className={styles.coachNext} onClick={onNext}>
-                  {t("workbench.coachNext")} <i className="fas fa-arrow-right" />
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <p className={styles.coachSay}>{step?.say}</p>
-              {running ? (
-                <p className={styles.coachHint}>
-                  <i className="fas fa-play" /> {t("workbench.coachRunning")}
+          <div className={styles.coachBody}>
+            {error ? (
+              <>
+                <p className={styles.coachSay}>
+                  {t("workbench.coachError", { line: error.line, msg: t(`sim.${error.code}`) })}
                 </p>
-              ) : null}
-              {showHint && hasHint ? (
-                <p className={styles.coachHint}>
-                  <i className="fas fa-lightbulb" /> {t("workbench.coachStuck")} {step.hint}
-                </p>
-              ) : null}
-              <div className={styles.coachActions}>
+                <p className={styles.coachHint}>{t("workbench.coachErrorFix")}</p>
                 <button type="button" className={styles.coachChip} onClick={onFocus}>
-                  <i className="fas fa-crosshairs" /> {t(`workbench.${FOCUS_KEY[focus]}`)}
+                  <i className="fas fa-code" /> {t(`workbench.${FOCUS_KEY.code}`)}
                 </button>
-                {hasHint && !showHint ? (
-                  <button
-                    type="button"
-                    className={styles.coachChipGhost}
-                    onClick={() => setHintOpen(true)}
-                  >
-                    <i className="fas fa-lightbulb" /> {t("workbench.coachHintBtn")}
+              </>
+            ) : completed ? (
+              quizDone || course.quiz.length === 0 ? (
+                <>
+                  <p className={styles.coachSay}>
+                    <i className="fas fa-circle-check" />{" "}
+                    {t(quizPerfect ? "workbench.coachLessonPerfect" : "workbench.coachLessonDone")}
+                  </p>
+                  {nextHref ? (
+                    <Link href={nextHref} className={styles.coachNext}>
+                      {t("workbench.coachNextLesson", { title: nextTitle ?? "" })}{" "}
+                      <i className="fas fa-arrow-right" />
+                    </Link>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className={styles.coachSay}>{t("workbench.coachAllDone")}</p>
+                  <button type="button" className={styles.coachChip} onClick={onFocus}>
+                    <i className="fas fa-circle-question" /> {t(`workbench.${FOCUS_KEY.quiz}`)}
+                  </button>
+                </>
+              )
+            ) : stepDone ? (
+              <>
+                <p className={styles.coachSay}>
+                  <i className="fas fa-circle-check" /> {t("workbench.coachDone")}
+                </p>
+                {!isLast ? (
+                  <button type="button" className={styles.coachNext} onClick={onNext}>
+                    {t("workbench.coachNext")} <i className="fas fa-arrow-right" />
                   </button>
                 ) : null}
-              </div>
-            </>
-          )}
-        </div>
-      </aside>
-    </div>
+              </>
+            ) : (
+              <>
+                <p className={styles.coachSay}>{step?.say}</p>
+                {running ? (
+                  <p className={styles.coachHint}>
+                    <i className="fas fa-play" /> {t("workbench.coachRunning")}
+                  </p>
+                ) : null}
+                {showHint && hasHint ? (
+                  <p className={styles.coachHint}>
+                    <i className="fas fa-lightbulb" /> {t("workbench.coachStuck")} {step.hint}
+                  </p>
+                ) : null}
+                <div className={styles.coachActions}>
+                  <button type="button" className={styles.coachChip} onClick={onFocus}>
+                    <i className="fas fa-crosshairs" /> {t(`workbench.${FOCUS_KEY[focus]}`)}
+                  </button>
+                  {hasHint && !showHint ? (
+                    <button
+                      type="button"
+                      className={styles.coachChipGhost}
+                      onClick={() => setHintOpen(true)}
+                    >
+                      <i className="fas fa-lightbulb" /> {t("workbench.coachHintBtn")}
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+      {/* Reserves page space so the last row scrolls clear of the open dock. */}
+      <div className={styles.coachSpacer} aria-hidden="true" />
+    </>
   );
 }

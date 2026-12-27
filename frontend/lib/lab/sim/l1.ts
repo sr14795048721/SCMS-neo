@@ -1077,6 +1077,12 @@ class Interpreter {
         return 0;
       }
       default:
+        if (!this.program.functions.has(name)) {
+          // A misspelled API would otherwise vanish silently and leave the
+          // learner staring at a board that never reacts.
+          this.warnOnce("unknown_call");
+          return 0;
+        }
         return this.invoke(name, args);
     }
   }
@@ -1088,7 +1094,9 @@ function stripDirectives(source: string, constants: Map<string, Value>): string 
     .map((line) => {
       const match = /^\s*#define\s+([A-Za-z_]\w*)\s+(.+)$/.exec(line);
       if (!match) {
-        return line;
+        // Other preprocessor lines (#include, #pragma ...) mean nothing to the
+        // simulated subset; drop them instead of failing the whole parse.
+        return /^\s*#/.test(line) ? "" : line;
       }
       const raw = match[2].trim();
       const parsed = /^-?\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : raw;
@@ -1114,6 +1122,7 @@ export function runL1(code: string, options: SimRunOptions = {}): SimRunResult {
     ["INPUT", 0],
     ["OUTPUT", 1],
     ["INPUT_PULLUP", 2],
+    ["LED_BUILTIN", 13],
     ["true", 1],
     ["false", 0],
     ["A0", "A0"],

@@ -17,11 +17,13 @@ function blink(events: SimEvent[], pin: string, halfPeriod: number, cycles: numb
 }
 
 function rgbCycle(events: SimEvent[]): number {
+  // Red → green → blue, exactly what the k1 starter sketch writes. Yellow is
+  // left out on purpose: step 3 asks the learner to predict rgbWrite(255,255,0),
+  // so the behaviour sim must not show it first.
   const palette = [
     { r: 255, g: 0, b: 0 },
     { r: 0, g: 255, b: 0 },
-    { r: 0, g: 0, b: 255 },
-    { r: 255, g: 255, b: 0 }
+    { r: 0, g: 0, b: 255 }
   ];
   let at = 0;
   for (const color of palette) {

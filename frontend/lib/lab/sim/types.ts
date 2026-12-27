@@ -33,6 +33,8 @@ export interface CheckContext {
   events: SimEvent[];
   code: string;
   hasRun: boolean;
+  /** Stage input changes made by the learner (button clicks, knob drags). */
+  inputEvents?: SimEvent[];
 }
 
 export type PinResolver = (pin: number | string) => string;

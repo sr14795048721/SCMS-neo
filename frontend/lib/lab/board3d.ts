@@ -10,6 +10,8 @@ export interface Board3DState {
   avoidPins: string[];
   serialLines: string[];
   externalParts: SimPart[];
+  /** Learner-held inputs (1 = button held down), separate from pin levels. */
+  pressedPins: Record<string, number>;
 }
 
 export interface Board3DHandle {
@@ -33,6 +35,8 @@ interface BoardModel {
   boardKind: "uno" | "kzb";
   pinNodes: Map<string, PinNode>;
   led13?: THREE.Mesh;
+  /** Soft halo around the tiny L LED so a lit D13 reads at board scale. */
+  led13Glow?: THREE.Sprite;
   onLed?: THREE.Mesh;
   rgbLeds: THREE.Mesh[];
   screen?: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
@@ -42,11 +46,16 @@ interface BoardModel {
   extLeds: { pin: string; mesh: THREE.Mesh; base: number }[];
   extWires: { pin: string; material: THREE.MeshStandardMaterial }[];
   extKnobs: THREE.Mesh[];
+  extButtons: { pin: string; cap: THREE.Mesh; restY: number }[];
+  /** KZB onboard button A cap (GPIO39). */
+  btnA?: THREE.Mesh;
 }
 
 const GOLD = 0xd8b34a;
 const NEEDLE_RADIUS = 0.07;
 const NEEDLE_HEIGHT = 0.34;
+/** Wheel zoom-out limit — above the fitted circuit framing on narrow canvases. */
+const MAX_RADIUS = 28;
 
 /** Studio look shared by every board, breadboard and loose part in the lab.
  *  One lighting rig, one solder-mask finish, one set of material grades — boards
@@ -86,6 +95,38 @@ function makeLabel(text: string, color: string, width = 1.2): THREE.Sprite {
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(width, width * (72 / 256), 1);
+  return sprite;
+}
+
+/** Soft additive halo for LEDs that are only a few pixels wide at board scale.
+ *  Starts hidden (opacity 0) and never takes part in picking. */
+function makeGlowSprite(color: number, size: number): THREE.Sprite {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.22, "rgba(255,255,255,0.6)");
+  gradient.addColorStop(0.55, "rgba(255,255,255,0.16)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    color,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(size, size, 1);
+  sprite.visible = false;
+  // A halo must never swallow a click meant for the part underneath.
+  sprite.raycast = () => {};
   return sprite;
 }
 
@@ -190,6 +231,10 @@ function makeRng(seed: number): () => number {
 interface PcbCanvas {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  /** Silkscreen ink is printed on its own layer (same size and mapping as the
+   *  board canvas) so handling wear can eat into the ink without touching the
+   *  solder mask or the copper underneath. */
+  ink: CanvasRenderingContext2D;
   unit: number;
   px(x: number): number;
   pz(z: number): number;
@@ -202,9 +247,13 @@ function makePcbCanvas(boardW: number, boardH: number): PcbCanvas {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
+  const inkCanvas = document.createElement("canvas");
+  inkCanvas.width = w;
+  inkCanvas.height = h;
   return {
     canvas,
     ctx,
+    ink: inkCanvas.getContext("2d")!,
     unit: w / boardW,
     px: (x) => (x + boardW / 2) * (w / boardW),
     pz: (z) => (z + boardH / 2) * (h / boardH)
@@ -613,7 +662,7 @@ function finishPcb(pcb: PcbCanvas, seed: number, outline?: Outline): void {
 }
 
 function silkText(pcb: PcbCanvas, text: string, x: number, z: number, sizePx: number, align: CanvasTextAlign = "left", color = "#e6ebee"): void {
-  const ctx = pcb.ctx;
+  const ctx = pcb.ink;
   ctx.font = `bold ${sizePx}px 'Consolas', monospace`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
@@ -628,19 +677,65 @@ function silkText(pcb: PcbCanvas, text: string, x: number, z: number, sizePx: nu
 }
 
 function silkRect(pcb: PcbCanvas, x: number, z: number, wUnits: number, hUnits: number, color = "#e6ebee", lineWidth = 2.5): void {
-  const ctx = pcb.ctx;
+  const ctx = pcb.ink;
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.strokeRect(pcb.px(x), pcb.pz(z), wUnits * pcb.unit, hUnits * pcb.unit);
 }
 
 function silkCircle(pcb: PcbCanvas, x: number, z: number, rPx: number, color = "#e6ebee"): void {
-  const ctx = pcb.ctx;
+  const ctx = pcb.ink;
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(pcb.px(x), pcb.pz(z), rPx, 0, Math.PI * 2);
   ctx.stroke();
+}
+
+/** Lay the worn silkscreen ink over the finished board. Ink lives on its own
+ *  layer so handling wear can eat into it — rubbed patches, hairline scratches
+ *  and chipped flecks — while the mask and copper underneath stay untouched.
+ *  The wear is deliberately moderate: pin labels have to stay readable. */
+function compositeInk(pcb: PcbCanvas, seed: number): void {
+  const ink = pcb.ink;
+  const w = pcb.canvas.width;
+  const h = pcb.canvas.height;
+  const rng = makeRng(seed);
+  ink.save();
+  ink.globalCompositeOperation = "destination-out";
+  ink.lineCap = "round";
+  // Rubbed patches: ink thins out where the board was handled most.
+  for (let i = 0; i < 22; i += 1) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const r = 26 + rng() * 64;
+    const g = ink.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(0,0,0,${0.2 + rng() * 0.28})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ink.fillStyle = g;
+    ink.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Hairline scratches cutting through the ink.
+  for (let i = 0; i < 40; i += 1) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const len = 24 + rng() * 130;
+    const ang = rng() * Math.PI * 2;
+    ink.strokeStyle = `rgba(0,0,0,${0.3 + rng() * 0.4})`;
+    ink.lineWidth = 0.7 + rng() * 1.1;
+    ink.beginPath();
+    ink.moveTo(x, y);
+    ink.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ink.stroke();
+  }
+  // Chipped flecks: tiny specks of missing ink.
+  for (let i = 0; i < 3200; i += 1) {
+    const size = 0.8 + rng() * 1.9;
+    ink.fillStyle = `rgba(0,0,0,${0.45 + rng() * 0.5})`;
+    ink.fillRect(rng() * w, rng() * h, size, size);
+  }
+  ink.restore();
+  pcb.ctx.drawImage(ink.canvas, 0, 0);
 }
 
 /** Glossy solder-mask top surface — real R3 masks read as a wet oily finish
@@ -982,7 +1077,14 @@ const UNO_SMD_PARTS: SmdPart[] = [
   { x: -1.15, z: 0.75, kind: "cap", w: 0.17, d: 0.09 },
   { x: -1.75, z: 0.95, kind: "res", w: 0.17, d: 0.09 },
   { x: -0.2, z: 0.55, kind: "cap", w: 0.17, d: 0.09 },
-  { x: -0.35, z: 0.85, kind: "res", w: 0.17, d: 0.09, vertical: true }
+  { x: -0.35, z: 0.85, kind: "res", w: 0.17, d: 0.09, vertical: true },
+  // Third density pass: the reference photo carries ~70 passives, and the
+  // image-left (USB) half is still the emptiest — these fill the cells between
+  // the USB bridge, the crystal, the regulator and the power jack.
+  { x: 2.18, z: 1.1, kind: "cap", w: 0.17, d: 0.09 },
+  { x: 2.15, z: 0.78, kind: "res", w: 0.17, d: 0.09 },
+  { x: 2.2, z: -0.95, kind: "res", w: 0.17, d: 0.09 },
+  { x: 2.8, z: -0.13, kind: "cap", w: 0.17, d: 0.09 }
 ];
 
 function makeUnoPcbCanvas(): HTMLCanvasElement {
@@ -1106,7 +1208,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
 
   // Official Arduino infinity logo: thick white band on the teal mask.
   {
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     const cx = pcb.px(-0.44);
     const cy = pcb.pz(1.31);
     ctx.strokeStyle = "#eef2f3";
@@ -1133,7 +1235,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
   silkRect(pcb, -0.58, 0.27, 0.02, 0.36, "#eef2f3", 2);   // UNO | R3 divider
   {
     // R3 compartment: white fill with teal letters, like the photo.
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     ctx.fillStyle = "#eef2f3";
     ctx.fillRect(pcb.px(-0.95), pcb.pz(0.27), 0.37 * pcb.unit, 0.36 * pcb.unit);
   }
@@ -1155,7 +1257,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
   silkRect(pcb, -1.02, 1.72, 1.56, 0.24, "#eef2f3", 2.5);
   silkText(pcb, "DIGITAL - PWM~", -0.24, 1.84, 20, "center", "#eef2f3");
   {
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     ctx.strokeStyle = "#eef2f3";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1166,7 +1268,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
   // AREF / GND tags at the image-left end of the top header.
   silkText(pcb, "AREF", 1.02, 2.1, 12, "center", "#cfe0e2");
   {
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     ctx.fillStyle = "#eef2f3";
     ctx.fillRect(pcb.px(0.72), pcb.pz(1.98), 0.22 * pcb.unit, 0.16 * pcb.unit);
   }
@@ -1180,7 +1282,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
   silkRect(pcb, -2.26, -1.48, 1.02, 0.24, "#eef2f3", 2.5);
   silkText(pcb, "ANALOG IN", -1.75, -1.36, 20, "center", "#eef2f3");
   {
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     ctx.strokeStyle = "#eef2f3";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1216,7 +1318,7 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
   silkText(pcb, "ON", -2.45, 1.18, 13, "center");
   silkText(pcb, "ICSP", -2.79, 0.81, 12, "center");
   {
-    const { ctx } = pcb;
+    const ctx = pcb.ink;
     ctx.save();
     ctx.translate(pcb.px(3.38), pcb.pz(2.22));
     ctx.rotate(Math.PI / 2);
@@ -1227,6 +1329,10 @@ function makeUnoPcbCanvas(): HTMLCanvasElement {
     ctx.fillText("RESET", 0, 0);
     ctx.restore();
   }
+
+  // Worn silkscreen ink goes down before the contact shadows so the shadows
+  // still fall across the print.
+  compositeInk(pcb, 20260);
 
   // Contact shadows under the components (soft ambient occlusion for the top-down shot).
   pcbShadow(pcb, -1.12, -0.75, 3.5, 0.86, 0.34, 16);
@@ -1341,6 +1447,9 @@ function makeKzbPcbCanvas(): HTMLCanvasElement {
   silkText(pcb, "GND", -3.55, -0.2, 14, "center", "#8a939c");
   silkText(pcb, "GPIO39", -2.55, 1.95, 13, "center", "#c9a237");
   silkText(pcb, "P7", 3.45, 2.72, 13, "center", "#c9a237");
+
+  // Worn silkscreen ink goes down before the land patterns and shadows.
+  compositeInk(pcb, 20261);
 
   // Land patterns for the SMD passives plus bright solder fillets on each terminal.
   for (const [sx, sz] of KZB_PASSIVES) {
@@ -1631,7 +1740,8 @@ function buildUno(): BoardModel {
     rgbLeds: [],
     extLeds: [],
     extWires: [],
-    extKnobs: []
+    extKnobs: [],
+    extButtons: []
   };
   const group = model.group;
 
@@ -1748,6 +1858,21 @@ function buildUno(): BoardModel {
   });
   const led13 = addBox(group, [0.2, 0.09, 0.15], [0.98, 0.14, 1.71], led13Material, "led13");
   model.led13 = led13;
+  // Invisible hit proxy: the real SMD package is only a few pixels wide, which
+  // is a frustrating click target on a touch screen. The proxy never renders.
+  const led13Hit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.2, 0.36),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  led13Hit.position.copy(led13.position);
+  led13Hit.userData.selectId = "led13";
+  group.add(led13Hit);
+  // Halo: a lit D13 has to read from across the room, and the package itself
+  // covers only a handful of pixels at board scale.
+  const led13Glow = makeGlowSprite(0xffb300, 0.95);
+  led13Glow.position.set(led13.position.x, led13.position.y + 0.16, led13.position.z);
+  group.add(led13Glow);
+  model.led13Glow = led13Glow;
 
   // ON (green, always lit) and TX/RX (red) indicator LEDs — SMD packages.
   const onLedMaterial = new THREE.MeshStandardMaterial({
@@ -1834,7 +1959,8 @@ function buildKzb(): BoardModel {
     rgbLeds: [],
     extLeds: [],
     extWires: [],
-    extKnobs: []
+    extKnobs: [],
+    extButtons: []
   };
   const group = model.group;
 
@@ -1877,7 +2003,7 @@ function buildKzb(): BoardModel {
 
   // Buttons A/B (silver caps, left column) — button A drives GPIO39.
   const btnMaterial = metal(0xc9ccd0, 0.42, 0.8, 1.8);
-  addCylinder(group, 0.3, 0.2, [-3.05, 0.24, 1.45], btnMaterial, "btnA");
+  model.btnA = addCylinder(group, 0.3, 0.2, [-3.05, 0.24, 1.45], btnMaterial, "btnA");
   addCylinder(group, 0.3, 0.2, [-3.05, 0.24, 0.45], btnMaterial, "btnB");
   const labelA = makeLabel("A", "#dfe3e6", 0.45);
   labelA.position.set(-3.05, 0.65, 1.45);
@@ -2205,7 +2331,7 @@ function buildExternalResistor(): THREE.Group {
   return group;
 }
 
-function buildExternalButton(): THREE.Group {
+function buildExternalButton(): { group: THREE.Group; cap: THREE.Mesh } {
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.26, 0.44), plastic(0x1b1e22, 0.45));
   body.position.set(0, 0.48, 0);
@@ -2217,7 +2343,7 @@ function buildExternalButton(): THREE.Group {
   addLeg(group, 0.18, -0.14);
   addLeg(group, -0.18, 0.14);
   addLeg(group, 0.18, 0.14);
-  return group;
+  return { group, cap };
 }
 
 function buildExternalPot(): { group: THREE.Group; knob: THREE.Mesh } {
@@ -2286,6 +2412,7 @@ function refreshExternal(model: BoardModel, state: Board3DState, board: Board): 
   model.extLeds = [];
   model.extWires = [];
   model.extKnobs = [];
+  model.extButtons = [];
   if (model.breadboard) {
     model.group.remove(model.breadboard);
     model.breadboard = undefined;
@@ -2353,9 +2480,10 @@ function refreshExternal(model: BoardModel, state: Board3DState, board: Board): 
       }
     } else if (part.type === "button") {
       const button = buildExternalButton();
-      button.position.set(x, 0, 4.85);
-      tagSelectable(button, selectId);
-      group.add(button);
+      button.group.position.set(x, 0, 4.85);
+      tagSelectable(button.group, selectId);
+      group.add(button.group);
+      model.extButtons.push({ pin: pinId, cap: button.cap, restY: button.cap.position.y });
       wireSignal(group, unoPinPos(pinId), { x: x - 0.18, z: 4.71 }, pinId, WIRE_YELLOW, model.extWires);
       wireGround(group, { x: x + 0.18, z: 4.99 }, "GND", model.extWires);
     } else if (part.type === "slider") {
@@ -2401,8 +2529,20 @@ function refreshExternalDynamic(model: BoardModel, state: Board3DState): void {
     }
   }
   for (const knob of model.extKnobs) {
-    const value = (state.analogPins["A0"] ?? 512) / 255;
+    // The stage slider feeds analogPins.A0 as a raw 0..1023 ADC reading; the
+    // knob sweeps roughly 270 degrees across that range.
+    const value = Math.min(1, Math.max(0, (state.analogPins["A0"] ?? 512) / 1023));
     knob.rotation.y = value * 4.7;
+  }
+  for (const item of model.extButtons) {
+    const pressed = (state.pressedPins[item.pin] ?? 0) > 0;
+    item.cap.position.y = pressed ? item.restY - 0.05 : item.restY;
+    const material = item.cap.material as THREE.MeshStandardMaterial;
+    material.emissive.setHex(pressed ? 0xff3b30 : 0x000000);
+    material.emissiveIntensity = pressed ? 0.55 : 0;
+  }
+  if (model.btnA) {
+    model.btnA.position.y = (state.pressedPins["GPIO39"] ?? 0) > 0 ? 0.19 : 0.24;
   }
 }
 
@@ -2435,7 +2575,9 @@ function pinReadValue(
 ): number {
   const analog = state.analogPins[pinId];
   if (typeof analog === "number") {
-    return analog > 0 ? analog / 255 : 0;
+    // Analog inputs (A0..A5) carry raw 0..1023 ADC readings; PWM outputs 0..255.
+    const full = /^A\d+$/.test(pinId) ? 1023 : 255;
+    return analog > 0 ? Math.min(1, analog / full) : 0;
   }
   return state.activePins[pinId] ?? fallback;
 }
@@ -2498,6 +2640,10 @@ function refreshLeds(model: BoardModel, state: Board3DState): void {
     const on = (state.activePins["D13"] ?? 0) > 0;
     material.emissiveIntensity = on ? 2.0 : 0.15;
     material.color.setHex(on ? 0x2a1c05 : 0xffcf4d);
+    if (model.led13Glow) {
+      model.led13Glow.visible = on;
+      model.led13Glow.material.opacity = on ? 0.8 : 0;
+    }
   }
   const [r, g, b] = [
     state.rgb.r / 255,
@@ -2546,7 +2692,10 @@ export function mountBoard3D(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = STUDIO.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCFSoftShadowMap was removed from three.js; PCFShadowMap is what the
+  // renderer falls back to anyway, so ask for it directly and keep the
+  // console clean.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
@@ -2684,6 +2833,10 @@ export function mountBoard3D(
   let phi = 0.15;
   let radius = 15.2;
   const target = new THREE.Vector3(0, 0.05, 0.8);
+  /** The learner took the camera over (drag or wheel) — stop re-framing. */
+  let userMoved = false;
+  /** Whether the view is currently framed for board + breadboard. */
+  let framedCircuit = false;
 
   const applyCamera = () => {
     camera.position.set(
@@ -2692,6 +2845,29 @@ export function mountBoard3D(
       target.z + radius * Math.sin(phi) * Math.cos(theta)
     );
     camera.lookAt(target);
+  };
+
+  /**
+   * Board-only framing keeps the tuned product-shot distance. With a breadboard
+   * the scene spans z -2.7..6.6, so the board-centred framing clips the far half
+   * of the breadboard — and the button cap or knob sitting on it — off the top
+   * edge. Re-centre on the whole circuit and back off until it fits.
+   */
+  const frameFor = (hasCircuit: boolean) => {
+    framedCircuit = hasCircuit;
+    if (!hasCircuit) {
+      target.z = 0.8;
+      radius = 15.2;
+      applyCamera();
+      return;
+    }
+    const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfH = halfV * camera.aspect;
+    const depth = 10.6; // board + gap + breadboard, with a margin at both ends
+    const width = 8.4;
+    target.z = 1.95;
+    radius = Math.max(depth / 2 / halfV, width / 2 / halfH);
+    applyCamera();
   };
   applyCamera();
 
@@ -2721,6 +2897,9 @@ export function mountBoard3D(
     dragState.moved = Math.max(dragState.moved, Math.abs(dx) + Math.abs(dy));
     theta = dragState.theta + dx * 0.008;
     phi = Math.min(1.45, Math.max(0.18, dragState.phi - dy * 0.006));
+    if (dragState.moved >= 6) {
+      userMoved = true;
+    }
     applyCamera();
   };
   const onPointerUp = (event: PointerEvent) => {
@@ -2742,7 +2921,8 @@ export function mountBoard3D(
   };
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
-    radius = Math.min(17, Math.max(5, radius + event.deltaY * 0.006));
+    userMoved = true;
+    radius = Math.min(MAX_RADIUS, Math.max(5, radius + event.deltaY * 0.006));
     applyCamera();
   };
   /** Returns the selectId under the pointer, or undefined when nothing is hit. */
@@ -2779,6 +2959,9 @@ export function mountBoard3D(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
+    if (!userMoved) {
+      frameFor(framedCircuit);
+    }
   });
   observer.observe(container);
 
@@ -2786,6 +2969,10 @@ export function mountBoard3D(
   let screenDirty = true;
   const render = () => {
     refreshExternal(model, state, board);
+    const hasCircuit = model.breadboard !== undefined;
+    if (!userMoved && hasCircuit !== framedCircuit) {
+      frameFor(hasCircuit);
+    }
     refreshExternalDynamic(model, state);
     refreshPinVisuals(model, state);
     refreshLeds(model, state);

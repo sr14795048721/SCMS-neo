@@ -16,6 +16,7 @@ interface Board3DProps {
   avoidPins: string[];
   serialLines: string[];
   externalParts: SimPart[];
+  pressedPins: Record<string, number>;
   selectedPart: string | null;
   onSelectPart: (id: string | null) => void;
 }
@@ -33,6 +34,7 @@ export function Board3D({
   avoidPins,
   serialLines,
   externalParts,
+  pressedPins,
   selectedPart,
   onSelectPart
 }: Board3DProps) {
@@ -50,7 +52,7 @@ export function Board3D({
     const handle = mountBoard3D(
       container,
       board,
-      { activePins, analogPins, rgb, lessonPins, avoidPins, serialLines, externalParts },
+      { activePins, analogPins, rgb, lessonPins, avoidPins, serialLines, externalParts, pressedPins },
       (id) => selectRef.current(id)
     );
     handleRef.current = handle;
@@ -63,7 +65,7 @@ export function Board3D({
   }, [board.id]);
 
   useEffect(() => {
-    handleRef.current?.update({ activePins, analogPins, rgb, lessonPins, avoidPins, serialLines, externalParts });
+    handleRef.current?.update({ activePins, analogPins, rgb, lessonPins, avoidPins, serialLines, externalParts, pressedPins });
   });
 
   const selected = board.parts.find((part) => part.id === selectedPart);
